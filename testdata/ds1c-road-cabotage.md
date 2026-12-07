@@ -2,7 +2,7 @@
 
 ## About this data set
 
-A Polish carrier performs a domestic carriage within Germany: a cabotage operation. The data set holds the subsets EU01 and EU03, mode of transport road, no dangerous goods. The platform sets the carrier acceptance date at the carrier signature (if your platform can't, enter any date). It also sets the statement code of the consignor signature (eFTI65), so this value is not listed below and not compared. The steps common to all data sets are in [README.md](README.md).
+A Polish carrier performs a domestic carriage within Germany: a cabotage operation. The data set holds the subsets EU01 and EU03, mode of transport road, no dangerous goods. The truck pulls two trailers (transport equipment) registered in different countries, so that values mixed up between them show up. The platform sets the carrier acceptance date at the carrier signature (if your platform can't, enter any date). It also sets the statement code of the consignor signature (eFTI65), so this value is not listed below and not compared. The steps common to all data sets are in [README.md](README.md).
 
 ## Values
 
@@ -60,7 +60,11 @@ A Polish carrier performs a domestic carriage within Germany: a cabotage operati
 | Packages - quantity (eFTI685) | `24` |
 | Packages - marking text (eFTI691) | `TST-MARK-0024` |
 | Packages - type code (eFTI688) | `PX` (pallet) |
-| Transport equipment - category code (eFTI378) | `TE` (trailer) |
-| Transport equipment - identifier (eFTI374) | `PO4711T` |
-| Transport equipment - registration country (eFTI578) | `PL` |
-| Transport equipment - sequence number (eFTI987) | `1` |
+| First trailer - category code (eFTI378) | `TE` (trailer) |
+| First trailer - identifier (eFTI374) | `PO4711T` |
+| First trailer - registration country (eFTI578) | `PL` |
+| First trailer - sequence number (eFTI987) | `1` |
+| Second trailer - category code (eFTI378) | `TE` (trailer) |
+| Second trailer - identifier (eFTI374) | `LTC4712T` |
+| Second trailer - registration country (eFTI578) | `DE` |
+| Second trailer - sequence number (eFTI987) | `2` |

@@ -41,6 +41,9 @@ class ConformanceChecksTest {
 
     private static final String FULL_RESPONSE = FORMAT.filterBySubsets(DATASET, List.of("S1", "S2"));
     private static final String DATA_ERROR = "data-response-error";
+    private static final String TWO_EQUIPMENT = DATASET.replace("</equipment>",
+            "</equipment><equipment><id>EQ2</id><country>SE</country><category>TE</category></equipment>");
+    private static final String TWO_EQUIPMENT_RETURNED = FORMAT.filterBySubsets(TWO_EQUIPMENT, List.of("S2"));
 
     private final MessageHistory history = new MessageHistory(FORMAT);
 
@@ -833,6 +836,45 @@ class ConformanceChecksTest {
         MessageRecord response = answer(request, dataResponse("req-1", FORMAT.filterBySubsets(reordered, List.of("S2"))), T0);
 
         assertThat(ConformanceChecks.checkRoundTrip(response, history, twoItems).findings()).isEmpty();
+    }
+
+    @Test
+    void roundTripReportsValuesSwappedBetweenRepeatedElements() {
+        String swappedIds = TWO_EQUIPMENT_RETURNED.replace("EQ1", "#").replace("EQ2", "EQ1").replace("#", "EQ2");
+        MessageRecord request = toPlatform(dataRequest("req-1", "S2"), T0);
+        history.append(request);
+
+        assertThat(ConformanceChecks.checkRoundTrip(answer(request, dataResponse("req-1", swappedIds), T0), history, TWO_EQUIPMENT).findings())
+                .extracting(Finding::detail).containsExactly("equipment: values are combined differently than in the test data: "
+                        + "expected [{category=[TE], country=[PL], id=[EQ1]}, {category=[TE], country=[SE], id=[EQ2]}] "
+                        + "but found [{category=[TE], country=[PL], id=[EQ2]}, {category=[TE], country=[SE], id=[EQ1]}]");
+    }
+
+    @Test
+    void roundTripToleratesDeviationsInOneOfTwoRepeatedElements() {
+        MessageRecord request = toPlatform(dataRequest("req-1", "S2"), T0);
+        history.append(request);
+
+        // an omitted optional value, an added attribute and a value in another notation
+        assertThat(List.of(
+                TWO_EQUIPMENT_RETURNED.replace("<country>SE</country>", ""),
+                TWO_EQUIPMENT_RETURNED.replace("<id>EQ2</id>", "<id scheme=\"plate\">EQ2</id>"),
+                TWO_EQUIPMENT_RETURNED.replace("<id>EQ2</id>", "<id> EQ2 </id>")))
+                .allSatisfy(returned -> assertThat(ConformanceChecks.checkRoundTrip(
+                        answer(request, dataResponse("req-1", returned), T0), history, TWO_EQUIPMENT).findings()).isEmpty());
+    }
+
+    @Test
+    void roundTripToleratesAnOmittedRepeatedElementHoldingOnlyOptionalValues() {
+        String twoItems = DATASET.replace("</item>", "</item><item><kind>PY</kind></item>");
+        MessageRecord request = toPlatform(dataRequest("req-1", "S2"), T0);
+        history.append(request);
+
+        ConformanceChecks.RoundTripResult result = ConformanceChecks.checkRoundTrip(
+                answer(request, dataResponse("req-1", FORMAT.filterBySubsets(DATASET, List.of("S2"))), T0), history, twoItems);
+
+        assertThat(result.findings()).isEmpty();
+        assertThat(result.omittedOptional()).containsExactly("item/kind");
     }
 
     @Test

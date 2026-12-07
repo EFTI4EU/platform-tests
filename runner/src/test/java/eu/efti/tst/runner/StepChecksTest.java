@@ -255,6 +255,17 @@ class StepChecksTest {
     }
 
     @Test
+    void registrationFailsIfTheValuesOfTwoTrailersAreMixedUp() {
+        DatasetPlan cabotage = Fixtures.plan("DS1C");
+        String swappedIds = cabotage.expectedDataset().replace("PO4711T", "#").replace("LTC4712T", "PO4711T").replace("#", "LTC4712T");
+
+        assertThat(registration(upload(DATASET_ID, cabotage.expectedDataset()), cabotage.identifiersCorrected(), Set.of())).isEmpty();
+        assertThat(details(registration(upload(DATASET_ID, swappedIds), cabotage.identifiersCorrected(), Set.of())))
+                .containsExactly("Identifier TRANSPORT_EQUIPMENT: expected [LTC4712T|DE|TE|2, PO4711T|PL|TE|1]"
+                        + " but found [LTC4712T|PL|TE|1, PO4711T|DE|TE|2].");
+    }
+
+    @Test
     void registrationNeedsTheModeOfTransportAndDangerousGoodsIndicatorOfTheTestData() {
         ParsedMessage upload = upload(DATASET_ID, DS1_CORRECTED);
 
