@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   DS1C: synthetic road consignment with a cabotage operation (Polish carrier, domestic carriage within Germany).
-  Subsets EU01, EU03. Mode of transport: road (3). No dangerous goods. All data are fictitious.
+  Subsets EU01, EU03. Mode of transport: road (3). No dangerous goods. Two trailers registered in different
+  countries. All data are fictitious.
 -->
 <consignment xmlns="http://efti.eu/v1/consignment/common">
   <carrier>
@@ -99,5 +100,13 @@
       <code>PL</code>
     </registrationCountry>
     <sequenceNumber>1</sequenceNumber>
+  </usedTransportEquipment>
+  <usedTransportEquipment>
+    <categoryCode>TE</categoryCode>
+    <id>LTC4712T</id>
+    <registrationCountry>
+      <code>DE</code>
+    </registrationCountry>
+    <sequenceNumber>2</sequenceNumber>
   </usedTransportEquipment>
 </consignment>

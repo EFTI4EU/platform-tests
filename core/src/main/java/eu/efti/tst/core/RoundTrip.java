@@ -18,8 +18,10 @@ import java.util.TreeSet;
 /**
  * Compares two data sets value by value. Both are reduced to their leaf values (text of elements without child
  * elements, attribute values) keyed by the path of local names, and the values per path are compared as multisets,
- * so the order of repeated elements does not matter. As a consequence, values swapped between two repeated
- * elements with the same structure go unnoticed.
+ * so the order of repeated elements does not matter. Where the values of a path agree, they must also be combined
+ * as expected: the values each element holds are compared as one unit per element, again as multisets per path, so
+ * that values swapped between two repeated elements show up. Values that differ or are tolerated as omitted or added
+ * are no part of these units, so a unit can only differ if equal values are distributed differently.
  *
  * <p>What counts as the same value follows the XSD type of the element: numbers are compared by value, whitespace
  * only counts in free text (where it reveals padding), and canonically equivalent Unicode sequences (e.g. a
@@ -91,14 +93,47 @@ final class RoundTrip {
         return Normalizer.normalize(canonical, Normalizer.Form.NFC);
     }
 
-    private static Map<String, List<String>> leafValues(Element root, Set<String> ignoredPaths, SubsetSchema schema) {
+    /** The comparable values of the element at the path and its descendants, sorted per path. */
+    private static Map<String, List<String>> leafValues(Element element, String path, Set<String> ignoredPaths,
+                                                        SubsetSchema schema) {
         Map<String, List<String>> values = new TreeMap<>();
-        collect(root, "", ignoredPaths, values);
-        values.replaceAll((path, list) -> {
-            SubsetSchema.ValueType type = schema.valueType(List.of(path.split("/")));
+        collect(element, path, ignoredPaths, values);
+        values.replaceAll((leafPath, list) -> {
+            SubsetSchema.ValueType type = schema.valueType(List.of(leafPath.split("/")));
             return list.stream().map(value -> comparable(value, type)).sorted().toList();
         });
         return values;
+    }
+
+    /**
+     * Adds one unit per element to the path of the element: the values it holds at the given paths, keyed by their
+     * path relative to the element. An element that holds none of them yields no unit.
+     */
+    private static void collectUnits(Element element, String path, Set<String> ignoredPaths, SubsetSchema schema,
+                                     Set<String> leafPaths, Map<String, List<String>> units) {
+        Map<String, List<String>> values = new TreeMap<>();
+        leafValues(element, path, ignoredPaths, schema).forEach((leafPath, list) -> {
+            if (leafPaths.contains(leafPath)) {
+                values.put(leafPath.substring(path.length()).replaceFirst("^/", ""), list);
+            }
+        });
+        if (!values.isEmpty()) {
+            add(units, path, values.toString());
+        }
+        for (Element child : Xml.childElements(element)) {
+            String childPath = join(path, child.getLocalName());
+            if (!ignoredPaths.contains(childPath)) {
+                collectUnits(child, childPath, ignoredPaths, schema, leafPaths, units);
+            }
+        }
+    }
+
+    /** The units of {@link #collectUnits} for the element and its descendants, sorted per path. */
+    private static Map<String, List<String>> units(Element root, Set<String> ignoredPaths, SubsetSchema schema, Set<String> leafPaths) {
+        Map<String, List<String>> units = new TreeMap<>();
+        collectUnits(root, "", ignoredPaths, schema, leafPaths, units);
+        units.replaceAll((path, list) -> list.stream().sorted().toList());
+        return units;
     }
 
     /** Whether the values hold each of the others, counting repeated ones. */
@@ -124,17 +159,19 @@ final class RoundTrip {
      */
     static Comparison compare(Element expected, Element actual, SubsetSchema schema, Set<String> subsets,
                               Set<String> ignoredPaths) {
-        Map<String, List<String>> expectedValues = leafValues(expected, ignoredPaths, schema);
-        Map<String, List<String>> actualValues = leafValues(actual, ignoredPaths, schema);
+        Map<String, List<String>> expectedValues = leafValues(expected, "", ignoredPaths, schema);
+        Map<String, List<String>> actualValues = leafValues(actual, "", ignoredPaths, schema);
         Set<String> paths = new TreeSet<>(expectedValues.keySet());
         paths.addAll(actualValues.keySet());
         List<String> differences = new ArrayList<>();
         List<String> omittedOptional = new ArrayList<>();
         List<String> addedAttributes = new ArrayList<>();
+        Set<String> agreeingPaths = new TreeSet<>();
         for (String path : paths) {
             List<String> expectedAtPath = expectedValues.getOrDefault(path, List.of());
             List<String> actualAtPath = actualValues.getOrDefault(path, List.of());
             if (expectedAtPath.equals(actualAtPath)) {
+                agreeingPaths.add(path);
                 continue;
             }
             if (isTolerableOmission(path, expectedAtPath, actualAtPath, schema, subsets)) {
@@ -145,6 +182,13 @@ final class RoundTrip {
                 differences.add(path + ": expected " + expectedAtPath + " but found " + actualAtPath);
             }
         }
+        Map<String, List<String>> actualUnits = units(actual, ignoredPaths, schema, agreeingPaths);
+        units(expected, ignoredPaths, schema, agreeingPaths).forEach((path, expectedAtPath) -> {
+            if (!expectedAtPath.equals(actualUnits.get(path))) {
+                differences.add(path + ": values are combined differently than in the test data: expected " + expectedAtPath
+                        + " but found " + actualUnits.get(path));
+            }
+        });
         return new Comparison(differences, omittedOptional, addedAttributes);
     }
 }
