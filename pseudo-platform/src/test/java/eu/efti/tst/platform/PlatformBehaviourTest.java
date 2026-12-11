@@ -237,6 +237,19 @@ class PlatformBehaviourTest {
     }
 
     @Test
+    void answersMessagesThatAreNotOfTheFormatWithBadRequestWithoutRequestId() {
+        for (String template : List.of("data-request-not-well-formed", "data-request-foreign-namespace")) {
+            ParsedMessage request = received(template, DATASET_ID, "EU01");
+
+            ParsedMessage response = dataResponse(request, dataSets(DataSet.Status.ACTIVE), FaultToggles.NONE);
+
+            assertThat(response.requestId()).as(template).isEmpty();
+            assertThat(response.status()).as(template).contains(FORMAT.invalidRequestStatus());
+            assertThat(response.dataset()).as(template).isEmpty();
+        }
+    }
+
+    @Test
     void answersDataRequestWithAnUnknownSubsetWithBadRequestAndNoData() {
         ParsedMessage request = received("data-request-unknown-subset", DATASET_ID, "EU01");
 
@@ -313,13 +326,11 @@ class PlatformBehaviourTest {
     }
 
     @Test
-    void doesNotAnswerUploadStatusesOrMalformedMessages() {
+    void doesNotAnswerUploadStatuses() {
         ParsedMessage uploadStatus = parse(FORMAT.render("upload-status-success", Map.of("requestId", "r1")),
                 MessageRecord.Direction.TO_PLATFORM);
-        ParsedMessage malformed = parse("<uilQuery", MessageRecord.Direction.TO_PLATFORM);
 
         assertThat(BEHAVIOUR.answer(uploadStatus, dataSets(DataSet.Status.ACTIVE), List.of(), FaultToggles.NONE)).isEmpty();
-        assertThat(BEHAVIOUR.answer(malformed, dataSets(DataSet.Status.ACTIVE), List.of(), FaultToggles.NONE)).isEmpty();
     }
 
     @Test

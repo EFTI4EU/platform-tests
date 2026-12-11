@@ -213,6 +213,14 @@ class ResultsTest {
     }
 
     @Test
+    void notWellFormedMessageRejectedByTheAccessPointIsNoReceiptViolation() {
+        ParsedMessage probe = exchange(toPlatform(Fixtures.dataRequest("data-request-not-well-formed", "req-1", DATASET_ID, "EU01"), T0));
+
+        assertThat(result(aggregate(run(List.of(), List.of()), List.of(), List.of(),
+                Map.of(probe.record().as4MessageId(), "SEND_FAILURE")), "T-ALL-02").outcome()).isEqualTo(Outcome.PASSED);
+    }
+
+    @Test
     void connectionNeedsMessagesInBothDirectionsAndAReceipt() {
         ParsedMessage request = exchange(toPlatform(Fixtures.dataRequest("data-request", "req-1", DATASET_ID, "EU01"), T0));
 

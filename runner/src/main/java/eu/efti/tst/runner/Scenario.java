@@ -215,6 +215,14 @@ final class Scenario {
             datasetId = operator.createDataset(instruction(1, "create the data set with its values, exactly as given "
                     + "(identifier of the transport means " + plan.config().transportMeansTypo() + "), without any signature. "
                     + "Then enter the data set ID your platform shows."), operatorLimit);
+            Map<String, String> activatedIds = finishedRuns.stream()
+                    .flatMap(run -> run.activeDatasetId().map(id -> Map.entry(run.key(), id)).stream())
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            Optional<Finding> reused = StepChecks.reusedDatasetId(TestCaseIds.RUN_01, datasetId, activatedIds);
+            if (reused.isPresent()) {
+                // The messages for the ID belong to the earlier data set, so the step cannot be evaluated otherwise.
+                return record(TestCaseIds.RUN_01, List.of(reused.get()), List.of());
+            }
             engine.bind(datasetId, plan.key());
             ParsedMessage request = dataRequest(TestCaseIds.RUN_01, "data-request", context.gateId(), context.platformId(),
                     datasetId, plan.subsets());
@@ -332,6 +340,10 @@ final class Scenario {
                         dataRequest(TestCaseIds.NEG_02, "data-request-invalid", gate, platform, datasetId, subsets)),
                 malformed(TestCaseIds.NEG_02, "data request without request ID",
                         dataRequest(TestCaseIds.NEG_02, "data-request-missing-request-id", gate, platform, datasetId, subsets)),
+                malformed(TestCaseIds.NEG_02, "not well-formed data request",
+                        dataRequest(TestCaseIds.NEG_02, "data-request-not-well-formed", gate, platform, datasetId, subsets)),
+                malformed(TestCaseIds.NEG_02, "data request in a foreign namespace",
+                        dataRequest(TestCaseIds.NEG_02, "data-request-foreign-namespace", gate, platform, datasetId, subsets)),
                 new Probe(TestCaseIds.NEG_03, "data request for an unknown data set", Expectation.ERROR_WITH_DESCRIPTION, none,
                         dataRequest(TestCaseIds.NEG_03, "data-request", gate, platform, unknownDatasetId, subsets)),
                 new Probe(TestCaseIds.NEG_04, "foreign platform ID", Expectation.ANY, Optional.of(FOREIGN_PLATFORM_ID),
@@ -380,7 +392,7 @@ final class Scenario {
         // so unless all probes are answered they are waited for as long as any request.
         if (sent.stream().anyMatch(Probe::uncorrelatable)) {
             operator.progress("Waiting up to " + engine.responseWait().toSeconds()
-                    + " s for responses to the probes without request ID ...");
+                    + " s for responses to the probes the platform cannot correlate ...");
         }
         evaluate(sent);
     }

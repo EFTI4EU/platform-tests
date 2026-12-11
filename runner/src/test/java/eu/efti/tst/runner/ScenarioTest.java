@@ -323,7 +323,11 @@ class ScenarioTest {
                 "schema-invalid data request: answered with success status instead of an error.",
                 "schema-invalid data request: the response carries a data set.",
                 "data request without request ID: answered with success status instead of an error.",
-                "data request without request ID: the response carries a data set.");
+                "data request without request ID: the response carries a data set.",
+                "not well-formed data request: answered with success status instead of an error.",
+                "not well-formed data request: the response carries a data set.",
+                "data request in a foreign namespace: answered with success status instead of an error.",
+                "data request in a foreign namespace: the response carries a data set.");
         assertThat(details(result(results, "T-NEG-05"))).containsExactly(
                 "data request with an unknown subset: answered with success status instead of an error.",
                 "data request with an unknown subset: the response carries a data set.");
@@ -540,7 +544,7 @@ class ScenarioTest {
                 .containsExactly("data request with an unknown subset: no response within the response timeout.");
         assertThat(details(result(results, "T-NEG-09")))
                 .containsExactly("follow-up for an unknown request ID: no response within the response timeout.");
-        // the probes without request ID may stay unanswered
+        // the probes the platform cannot correlate may stay unanswered
         assertThat(details(result(results, "T-NEG-06")))
                 .containsExactly("schema-invalid follow-up: no response within the response timeout.");
     }
@@ -642,6 +646,22 @@ class ScenarioTest {
             assertThat(probe.datasetId()).contains(platform.datasetIdOf(1));
             assertThat(probe.referencedRequestId()).contains(evidence.runs().getFirst().dataRequestId().orElseThrow());
         });
+    }
+
+    @Test
+    void reusedDataSetIdFailsTheCreationOfTheSecondDataSet() {
+        DatasetPlan rail = Fixtures.plan("DS2");
+        SimulatedPlatform platform = new SimulatedPlatform(SimulatedPlatform.Fault.REUSES_DATASET_ID).holding(DS1_PLAN, rail);
+
+        List<TestCaseResult> results = Results.aggregate(TestCatalogue.load(), scenario(platform).run(List.of(DS1_PLAN, rail)));
+
+        assertThat(outcomes(results)).containsEntry("T-RUN-06/DS1", Outcome.PASSED).containsEntry("T-RUN-01/DS2", Outcome.FAILED);
+        // only the lifecycle of the second data set fails, with the steps after T-RUN-01 not executed
+        assertThat(failed(results)).extracting(TestCaseResult::testCaseId).allMatch(id -> id.startsWith("T-RUN-"));
+        assertThat(results).filteredOn(result -> result.testCaseId().equals("T-RUN-01") && "DS2".equals(result.datasetKey()))
+                .singleElement().extracting(ScenarioTest::details).asList().containsExactly("The data set ID " + platform.datasetId.toUpperCase()
+                + " is already the ID of data set DS1, activated earlier in this run, but two data sets must have different "
+                + "UILs: did the platform reuse the data set ID, or was it entered wrongly?");
     }
 
     @Test

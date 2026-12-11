@@ -13,6 +13,7 @@ import eu.efti.tst.core.TestCaseResult;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -172,6 +173,21 @@ final class StepChecks {
     static Optional<ParsedMessage> latestUpload(List<ParsedMessage> uploads, Optional<ParsedMessage> previous) {
         List<ParsedMessage> after = after(previous, uploads);
         return after.isEmpty() ? Optional.empty() : Optional.of(after.getLast());
+    }
+
+    /**
+     * T-RUN-01: the data set ID must differ from those of the data sets activated earlier in the run, so that their UILs
+     * differ (the platform allocates a unique data set ID, Impl. Reg. (EU) 2024/1942 Art. 11(2)(c)).
+     *
+     * @param activatedIds data set IDs of the data sets activated earlier, by data set key
+     */
+    static Optional<Finding> reusedDatasetId(String testCaseId, String datasetId, Map<String, String> activatedIds) {
+        return activatedIds.entrySet().stream()
+                .filter(activated -> activated.getValue().equalsIgnoreCase(datasetId))
+                .findFirst()
+                .map(activated -> finding(testCaseId, null, "The data set ID " + datasetId + " is already the ID of data set "
+                        + activated.getKey() + ", activated earlier in this run, but two data sets must have different UILs: "
+                        + "did the platform reuse the data set ID, or was it entered wrongly?"));
     }
 
     /** T-RUN-01: the draft must not be registered at the gate, so no upload may come before the carrier signature. */

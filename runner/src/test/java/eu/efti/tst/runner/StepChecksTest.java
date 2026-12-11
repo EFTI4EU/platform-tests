@@ -331,6 +331,18 @@ class StepChecksTest {
     }
 
     @Test
+    void dataSetIdOfADataSetActivatedEarlierIsReusedWhateverItsCase() {
+        Map<String, String> activated = Map.of("DS1", DATASET_ID, "DS2", "1c6f3f3e-3c1a-4f6e-9d4b-2a7c5e8f1a91");
+
+        assertThat(StepChecks.reusedDatasetId("T-RUN-01", DATASET_ID.toUpperCase(), activated)).hasValueSatisfying(finding -> {
+            assertThat(finding.testCaseId()).isEqualTo("T-RUN-01");
+            assertThat(finding.detail()).startsWith("The data set ID " + DATASET_ID.toUpperCase() + " is already the ID of data set DS1,");
+        });
+        assertThat(StepChecks.reusedDatasetId("T-RUN-01", "2d7f4f4f-4d2b-4a7f-8e5c-3b8d6f9a2b02", activated)).isEmpty();
+        assertThat(StepChecks.reusedDatasetId("T-RUN-01", DATASET_ID, Map.of())).isEmpty();
+    }
+
+    @Test
     void missingUploadPointsOutUploadsForOtherDataSets() {
         String other = "1c6f3f3e-3c1a-4f6e-9d4b-2a7c5e8f1a91";
         upload(other, DS1);

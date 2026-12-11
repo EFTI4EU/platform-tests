@@ -59,8 +59,8 @@ A test run has three parts:
    uploads the platform sends at each step and sends data requests and follow-up messages itself, as a normal gate
    does when a control officer requests data through their authority's application.
 2. **Negative cases (T-NEG-02..10)**: before the consignee signature of the first activated data set, the runner injects faulty
-   requests (schema-invalid, missing request ID, unknown data set, unknown data subset, foreign identifiers, unknown
-   request ID) and, once two data sets are activated, a follow-up mixing them. It checks that the platform
+   requests (not well-formed, foreign namespace, schema-invalid, missing request ID, unknown data set, unknown data
+   subset, foreign identifiers, unknown request ID) and, once two data sets are activated, a follow-up mixing them. It checks that the platform
    reacts with errors, never with data.
 3. **Checks on every message (T-DAT-01..06, T-ALL-01..04)**: every message the platform sends during the run is
    checked for syntax (XSD), known values and status logic, identifier composition, subset filtering,
