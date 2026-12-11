@@ -68,6 +68,8 @@ final class SimulatedPlatform implements Transport, Operator {
         PARTIAL_UPDATE_BEFORE_FULL,
         /** The operator enters another data set ID than the one the platform shows. */
         MISTYPED_ID,
+        /** Every data set gets the data set ID of the first one. */
+        REUSES_DATASET_ID,
         /** A data request for the draft is answered with an error and then once more, with the data. */
         ANSWERS_DRAFT_AGAIN_WITH_DATA,
         /** Data requests for the draft are not answered. */
@@ -162,7 +164,8 @@ final class SimulatedPlatform implements Transport, Operator {
     /** The data sets the operator creates, in this order. */
     SimulatedPlatform holding(DatasetPlan... plans) {
         held.clear();
-        IntStream.range(0, plans.length).forEach(i -> held.add(new Held(i == 0 ? datasetId : UUID.randomUUID().toString(), plans[i])));
+        IntStream.range(0, plans.length).forEach(i -> held.add(new Held(
+                i == 0 || faults.contains(Fault.REUSES_DATASET_ID) ? datasetId : UUID.randomUUID().toString(), plans[i])));
         return this;
     }
 

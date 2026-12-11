@@ -649,6 +649,22 @@ class ScenarioTest {
     }
 
     @Test
+    void reusedDataSetIdFailsTheCreationOfTheSecondDataSet() {
+        DatasetPlan rail = Fixtures.plan("DS2");
+        SimulatedPlatform platform = new SimulatedPlatform(SimulatedPlatform.Fault.REUSES_DATASET_ID).holding(DS1_PLAN, rail);
+
+        List<TestCaseResult> results = Results.aggregate(TestCatalogue.load(), scenario(platform).run(List.of(DS1_PLAN, rail)));
+
+        assertThat(outcomes(results)).containsEntry("T-RUN-06/DS1", Outcome.PASSED).containsEntry("T-RUN-01/DS2", Outcome.FAILED);
+        // only the lifecycle of the second data set fails, with the steps after T-RUN-01 not executed
+        assertThat(failed(results)).extracting(TestCaseResult::testCaseId).allMatch(id -> id.startsWith("T-RUN-"));
+        assertThat(results).filteredOn(result -> result.testCaseId().equals("T-RUN-01") && "DS2".equals(result.datasetKey()))
+                .singleElement().extracting(ScenarioTest::details).asList().containsExactly("The data set ID " + platform.datasetId.toUpperCase()
+                + " is already the ID of data set DS1, activated earlier in this run, but two data sets must have different "
+                + "UILs: did the platform reuse the data set ID, or was it entered wrongly?");
+    }
+
+    @Test
     void platformNotCheckingThePairOfRequestAndDataSetFailsTheFollowUpMismatch() {
         DatasetPlan rail = Fixtures.plan("DS2");
         SimulatedPlatform platform = new SimulatedPlatform(SimulatedPlatform.Fault.IGNORES_REQUEST_OF_OTHER_DATA_SET).holding(DS1_PLAN, rail);

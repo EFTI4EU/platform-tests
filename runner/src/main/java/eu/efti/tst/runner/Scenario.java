@@ -215,6 +215,14 @@ final class Scenario {
             datasetId = operator.createDataset(instruction(1, "create the data set with its values, exactly as given "
                     + "(identifier of the transport means " + plan.config().transportMeansTypo() + "), without any signature. "
                     + "Then enter the data set ID your platform shows."), operatorLimit);
+            Map<String, String> activatedIds = finishedRuns.stream()
+                    .flatMap(run -> run.activeDatasetId().map(id -> Map.entry(run.key(), id)).stream())
+                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+            Optional<Finding> reused = StepChecks.reusedDatasetId(TestCaseIds.RUN_01, datasetId, activatedIds);
+            if (reused.isPresent()) {
+                // The messages for the ID belong to the earlier data set, so the step cannot be evaluated otherwise.
+                return record(TestCaseIds.RUN_01, List.of(reused.get()), List.of());
+            }
             engine.bind(datasetId, plan.key());
             ParsedMessage request = dataRequest(TestCaseIds.RUN_01, "data-request", context.gateId(), context.platformId(),
                     datasetId, plan.subsets());
