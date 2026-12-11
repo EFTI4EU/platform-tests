@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
  * atomically (e.g. when several threads receive messages) use {@link ConformanceChecks#checkAndAppend}.
  *
  * <p>Pairing: a response answers a request of the kind given by {@link MessageKind#answers()}, sent in the opposite
- * direction. It is paired
+ * direction, or a message the gate side sent that is not a message of the format (a fault-injected request, which
+ * the platform cannot tell the kind of and need not answer). It is paired
  * <ol>
  *   <li>with the request whose AS4 message ID is its RefToMessageId, if it carries one (the eFTI technical guidance
  *       requires it of every response, see {@link MessageRecord#refToMessageId()}); if that is no such request, the
@@ -76,8 +77,13 @@ public final class MessageHistory {
         return message.record().direction() == MessageRecord.Direction.FROM_PLATFORM;
     }
 
+    private static boolean isAnswerable(ParsedMessage message) {
+        return REQUEST_KINDS.contains(message.kind()) || message.kind() == MessageKind.UNKNOWN && !isFromPlatform(message);
+    }
+
     private static boolean canAnswer(ParsedMessage response, ParsedMessage request) {
-        return response.kind().answers().equals(Optional.of(request.kind())) && isFromPlatform(response) != isFromPlatform(request);
+        boolean ofAnsweredKind = request.kind() == MessageKind.UNKNOWN || response.kind().answers().equals(Optional.of(request.kind()));
+        return ofAnsweredKind && isFromPlatform(response) != isFromPlatform(request);
     }
 
     /** Data set IDs are UUIDs, which are case-insensitive (RFC 9562). */
@@ -154,7 +160,7 @@ public final class MessageHistory {
                     }
                 });
             }
-            if (REQUEST_KINDS.contains(message.kind())) {
+            if (isAnswerable(message)) {
                 Optional.ofNullable(message.record().as4MessageId()).ifPresent(id -> index(requestsByAs4MessageId, id, message));
                 Optional.ofNullable(message.record().conversationId()).ifPresent(id -> index(requestsByConversation, id, message));
                 format.acceptedEchoes(message).forEach(echo -> index(requestsByEcho, new EchoKey(message.kind(), echo), message));

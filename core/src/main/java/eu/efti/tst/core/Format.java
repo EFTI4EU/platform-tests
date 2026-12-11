@@ -490,18 +490,23 @@ public final class Format {
     }
 
     private List<Function<ParsedMessage, Optional<String>>> echoableFields(MessageKind requestKind) {
-        return requestKind == MessageKind.FOLLOW_UP ? followUpAckEchoes : List.of(ParsedMessage::requestId);
+        return switch (requestKind) {
+            case FOLLOW_UP -> followUpAckEchoes;
+            // the recipient cannot tell where the request ID of a message that is not of the format is
+            case UNKNOWN -> List.of();
+            default -> List.of(ParsedMessage::requestId);
+        };
     }
 
     /** The value a response should echo as request ID when it answers this request (the preferred accepted echo). */
     public Optional<String> correlationKey(ParsedMessage request) {
-        return echoableFields(request.kind()).getFirst().apply(request);
+        return echoableFields(request.kind()).stream().findFirst().flatMap(field -> field.apply(request));
     }
 
     /**
      * The values a response may echo as request ID when it answers this request, empty if the request carries
-     * none of them. A follow-up acknowledgement may echo the fields the format lists, all other responses echo the
-     * request ID of the request.
+     * none of them or is not a message of the format. A follow-up acknowledgement may echo the fields the format
+     * lists, all other responses echo the request ID of the request.
      */
     public List<String> acceptedEchoes(ParsedMessage request) {
         return echoableFields(request.kind()).stream()

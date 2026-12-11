@@ -164,9 +164,12 @@ final class Results {
                 + "the platform; the access points of this test setup are connected over plain HTTP, so TLS is not used");
     }
 
-    /** T-ALL-02: every message sent to the platform was acknowledged with an AS4 receipt. */
+    /**
+     * T-ALL-02: every message sent to the platform was acknowledged with an AS4 receipt, except the not well-formed
+     * probe of T-NEG-02, which the platform's access point may reject.
+     */
     private static TestCaseResult acknowledged(MessageHistory history, Map<String, String> receiptStatuses) {
-        List<ParsedMessage> sent = sentToPlatform(history);
+        List<ParsedMessage> sent = sentToPlatform(history).stream().filter(message -> message.malformation().isEmpty()).toList();
         List<String> statuses = sent.stream().map(message -> receiptStatuses.get(message.record().as4MessageId())).toList();
         long withWarning = statuses.stream().filter(ACKNOWLEDGED_WITH_WARNING::equals).count();
         return StepChecks.result(TestCaseIds.ALL_02, null, sent.stream()

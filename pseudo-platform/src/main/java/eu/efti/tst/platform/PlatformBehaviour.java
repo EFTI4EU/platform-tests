@@ -128,9 +128,10 @@ public final class PlatformBehaviour {
     }
 
     /**
-     * The payload answering a message from the gate, empty if the platform does not answer it: responses and
-     * unknown messages are not answered, nor are requests lacking the data set, gate or platform ID. A request without
-     * request ID is answered with an error that echoes none, which the gate pairs by its AS4 RefToMessageId.
+     * The payload answering a message from the gate, empty if the platform does not answer it: responses are not
+     * answered, nor are requests lacking the data set, gate or platform ID. A request without request ID and a message
+     * that is not of the format are answered with an error that echoes none, which the gate pairs by its AS4
+     * RefToMessageId; as the kind of such a message is unknown, its error is a data response.
      *
      * @param dataSets data sets by ID
      * @param messages the messages exchanged so far, in which a follow-up must find the data request it refers to
@@ -147,6 +148,8 @@ public final class PlatformBehaviour {
                                             : format.filterBySubsets(dataSet.xml(), message.subsetIds())));
             case FOLLOW_UP -> answer(message, "follow-up-ack", dataSets, messages,
                     (requestId, dataSet) -> Map.of("requestId", requestId));
+            case UNKNOWN -> Optional.of(error("data-response", "", format.invalidRequestStatus(),
+                    "Not a message of format " + format.version()));
             default -> Optional.empty();
         };
     }

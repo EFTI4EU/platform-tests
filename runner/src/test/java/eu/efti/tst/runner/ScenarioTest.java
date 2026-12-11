@@ -323,7 +323,11 @@ class ScenarioTest {
                 "schema-invalid data request: answered with success status instead of an error.",
                 "schema-invalid data request: the response carries a data set.",
                 "data request without request ID: answered with success status instead of an error.",
-                "data request without request ID: the response carries a data set.");
+                "data request without request ID: the response carries a data set.",
+                "not well-formed data request: answered with success status instead of an error.",
+                "not well-formed data request: the response carries a data set.",
+                "data request in a foreign namespace: answered with success status instead of an error.",
+                "data request in a foreign namespace: the response carries a data set.");
         assertThat(details(result(results, "T-NEG-05"))).containsExactly(
                 "data request with an unknown subset: answered with success status instead of an error.",
                 "data request with an unknown subset: the response carries a data set.");
@@ -540,7 +544,7 @@ class ScenarioTest {
                 .containsExactly("data request with an unknown subset: no response within the response timeout.");
         assertThat(details(result(results, "T-NEG-09")))
                 .containsExactly("follow-up for an unknown request ID: no response within the response timeout.");
-        // the probes without request ID may stay unanswered
+        // the probes the platform cannot correlate may stay unanswered
         assertThat(details(result(results, "T-NEG-06")))
                 .containsExactly("schema-invalid follow-up: no response within the response timeout.");
     }

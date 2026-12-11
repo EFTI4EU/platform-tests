@@ -470,6 +470,19 @@ class ConformanceChecksTest {
     }
 
     @Test
+    void responseToAGateMessageThatIsNotOfTheFormatIsItsAnswerWithoutRequestedSubsetsOrDeadline() {
+        MessageRecord probe = send(FORMAT.render("data-request-foreign-namespace", Map.of("requestId", "req-1",
+                "gateId", GATE, "platformId", PLATFORM, "datasetId", DATASET_ID, "subsetIds", "S1")), T0);
+
+        // whatever it echoes and whatever subsets it returns: the platform cannot know the request ID or the subsets
+        assertThat(exchange(answer(probe, dataResponse("", FULL_RESPONSE), T0.plusSeconds(1)))).isEmpty();
+        assertThat(history.responseTo(message(0))).isPresent();
+        MessageHistory unanswered = new MessageHistory(FORMAT);
+        unanswered.append(probe);
+        assertThat(ConformanceChecks.checkOverdue(unanswered, T0.plusSeconds(3600), CONTEXT)).isEmpty();
+    }
+
+    @Test
     void responseMustEchoTheRequestIdOfTheRequestItRefersTo() {
         MessageRecord first = send(dataRequest("req-1", "S1"), T0);
         MessageRecord second = send(dataRequest("req-2", "S1"), T0);

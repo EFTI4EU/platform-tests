@@ -68,6 +68,11 @@ class NegativeCasesTest {
                 .isEqualTo(Expectation.NO_SUCCESS);
         assertThat(NegativeCases.forMalformed(sent(render("follow-up-missing-request-id", "g", "p")), FORMAT))
                 .isEqualTo(Expectation.NO_SUCCESS);
+        // the platform cannot tell where the request ID of a message that is not of the format is
+        assertThat(NegativeCases.forMalformed(sent(render("data-request-not-well-formed", "g", "p")), FORMAT))
+                .isEqualTo(Expectation.NO_SUCCESS);
+        assertThat(NegativeCases.forMalformed(sent(render("data-request-foreign-namespace", "g", "p")), FORMAT))
+                .isEqualTo(Expectation.NO_SUCCESS);
         // a follow-up without its own request ID that still names the data request can be acknowledged correlatably
         ParsedMessage followUp = sent(render("follow-up", "g", "p"));
         ParsedMessage withoutOwnRequestId = new ParsedMessage(followUp.record(), followUp.kind(), followUp.malformation(),
@@ -97,6 +102,17 @@ class NegativeCasesTest {
 
         assertThat(result.outcome()).isEqualTo(TestCaseResult.Outcome.FAILED);
         assertThat(result.findings()).extracting(Finding::testCaseId).containsOnly("T-NEG-02");
+    }
+
+    @Test
+    void successResponseToAProbeThatIsNotOfTheFormatFailsTheNegativeCase() {
+        Probe probe = probe("T-NEG-02", "foreign namespace", Expectation.NO_SUCCESS, Optional.empty(),
+                render("data-request-foreign-namespace", Fixtures.GATE, Fixtures.PLATFORM));
+        answer(probe.request(), Fixtures.dataResponse("", DS1, List.of("EU01")));
+
+        assertThat(NegativeCases.evaluate("T-NEG-02", List.of(probe), history).findings()).extracting(Finding::detail)
+                .containsExactly("foreign namespace: answered with success status instead of an error.",
+                        "foreign namespace: the response carries a data set.");
     }
 
     @Test

@@ -39,7 +39,10 @@ final class SimulatedPlatform implements Transport, Operator {
         STALE_UPLOAD_AFTER_CORRECTION,
         /** The correction of the transport means triggers no identifier upload at all. */
         NO_UPLOAD_AFTER_CORRECTION,
-        /** Once the data set is active, every data request and follow-up is answered with success, even invalid ones. */
+        /**
+         * Once the data set is active, every data request and follow-up is answered with success, even invalid ones,
+         * and every message that is not of the format is taken for a data request of all subsets.
+         */
         ACCEPTS_EVERYTHING,
         /** Follow-ups are never acknowledged. */
         IGNORES_FOLLOW_UPS,
@@ -247,13 +250,14 @@ final class SimulatedPlatform implements Transport, Operator {
                 .replace(">M\u00FCnchen<", ">Mu\u0308nchen<").replace("<identificationText>", "<identificationText languageId=\"en\">")
                 : dataset;
         return faults.contains(Fault.DOES_NOT_FILTER) ? FORMAT.render("data-response-success", Map.of("requestId", requestId, "dataset", notated))
-                : Fixtures.dataResponse(requestId, notated, faults.contains(Fault.IGNORES_SUBSETS) ? target.plan.subsets() : request.subsetIds());
+                : Fixtures.dataResponse(requestId, notated, faults.contains(Fault.IGNORES_SUBSETS) || request.subsetIds().isEmpty()
+                ? target.plan.subsets() : request.subsetIds());
     }
 
     private String success(ParsedMessage request, String requestId) {
-        String payload = request.kind() == MessageKind.DATA_REQUEST
-                ? dataResponse(request, requestId)
-                : FORMAT.render("follow-up-ack-success", Map.of("requestId", requestId));
+        String payload = request.kind() == MessageKind.FOLLOW_UP
+                ? FORMAT.render("follow-up-ack-success", Map.of("requestId", requestId))
+                : dataResponse(request, requestId);
         return faults.contains(Fault.ECHOES_UIL) ? Fixtures.withUilOf(request, payload) : payload;
     }
 
@@ -264,6 +268,7 @@ final class SimulatedPlatform implements Transport, Operator {
         Optional<String> echo = faults.contains(Fault.ECHOES_OWN_FOLLOW_UP_ID) ? request.requestId() : FORMAT.correlationKey(request);
         String requestId = echo.orElse("");
         boolean acceptsEverything = active && faults.contains(Fault.ACCEPTS_EVERYTHING);
+        MessageKind kind = acceptsEverything && request.kind() == MessageKind.UNKNOWN ? MessageKind.DATA_REQUEST : request.kind();
         Optional<Rejection> rejection = (acceptsEverything ? Optional.<Rejection>empty() : rejection(request))
                 .map(error -> faults.contains(Fault.BLANK_ERROR_DESCRIPTIONS) ? new Rejection(error.status(), " ") : error);
         boolean silent = echo.isEmpty() && !acceptsEverything
@@ -272,10 +277,10 @@ final class SimulatedPlatform implements Transport, Operator {
                 || request.kind() == MessageKind.FOLLOW_UP && faults.contains(Fault.IGNORES_FOLLOW_UPS)
                 || faults.contains(Fault.SILENT_AFTER_NON_ROAD_DELIVERY)
                         && heldFor(request).filter(target -> target.delivered && !target.plan.road()).isPresent();
-        if (silent || request.kind() != MessageKind.DATA_REQUEST && request.kind() != MessageKind.FOLLOW_UP) {
+        if (silent || kind != MessageKind.DATA_REQUEST && kind != MessageKind.FOLLOW_UP) {
             return;
         }
-        String prefix = request.kind() == MessageKind.DATA_REQUEST ? "data-response" : "follow-up-ack";
+        String prefix = kind == MessageKind.DATA_REQUEST ? "data-response" : "follow-up-ack";
         String payload = rejection.map(error -> FORMAT.render(prefix + "-error", error.values(requestId)))
                 .orElseGet(() -> success(request, requestId));
         respond(request, payload);

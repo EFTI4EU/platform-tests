@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fault injection: a data request in all but its namespace, which is that of no message of the format -->
+<uilQuery xmlns="urn:tst:foreign" requestId="{{requestId}}">
+  <uil>
+    <gateId>{{gateId}}</gateId>
+    <platformId>{{platformId}}</platformId>
+    <datasetId>{{datasetId}}</datasetId>
+  </uil>
+  {{#subsetIds}}<subsetId>{{.}}</subsetId>{{/subsetIds}}
+</uilQuery>

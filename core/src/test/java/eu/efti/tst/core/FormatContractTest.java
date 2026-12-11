@@ -213,6 +213,24 @@ class FormatContractTest {
 
     @ParameterizedTest
     @MethodSource("formats")
+    void faultTemplatesThatAreNoMessageOfTheFormatLeaveNothingToEcho(Path dir) {
+        Format format = format(dir);
+
+        ParsedMessage notWellFormed = parse(format, format.render("data-request-not-well-formed", allValues(dir)));
+        ParsedMessage foreignNamespace = parse(format, format.render("data-request-foreign-namespace", allValues(dir)));
+
+        assertThat(notWellFormed.malformation()).isPresent();
+        assertThat(foreignNamespace.malformation()).isEmpty();
+        assertThat(List.of(notWellFormed, foreignNamespace)).allSatisfy(message -> {
+            assertThat(message.kind()).isEqualTo(MessageKind.UNKNOWN);
+            // so T-NEG-02 accepts no response to them as well
+            assertThat(format.acceptedEchoes(message)).isEmpty();
+            assertThat(format.correlationKey(message)).isEmpty();
+        });
+    }
+
+    @ParameterizedTest
+    @MethodSource("formats")
     void unknownSubsetFaultTemplateIsValidAndAddsOneSubsetTheFormatDoesNotKnow(Path dir) {
         Format format = format(dir);
         Map<String, String> values = allValues(dir);

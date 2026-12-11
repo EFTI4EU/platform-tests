@@ -226,7 +226,8 @@ public final class ConformanceChecks {
         findings.addAll(echo(message, request, history.format()));
         findings.addAll(guarded(RESPONSE_TIME, message.record(), () -> responseTime(message, request, context)));
         findings.addAll(guarded(KNOWN_VALUES, message.record(), () -> knownValues(message, context, Optional.of(request))));
-        if (message.dataset().isPresent()) {
+        // which subsets a message that is not of the format requests is unknown
+        if (message.dataset().isPresent() && request.kind() != MessageKind.UNKNOWN) {
             String dataset = message.dataset().get();
             findings.addAll(guarded(DATASET_COMPOSITION, message.record(), () -> history.format()
                     .compositionViolations(dataset, Set.copyOf(request.subsetIds())).stream()

@@ -32,7 +32,10 @@ final class NegativeCases {
     record Probe(String testCaseId, String label, Expectation expectation, Optional<String> injectedIdentifier,
                  ParsedMessage request) {
 
-        /** The request lacks every value a response could echo as request ID, so no correlatable response can be built. */
+        /**
+         * The request lacks every value a response could echo as request ID or is not a message of the format, so no
+         * correlatable response can be built.
+         */
         boolean uncorrelatable() {
             return expectation == Expectation.NO_SUCCESS;
         }
@@ -45,8 +48,8 @@ final class NegativeCases {
 
     /**
      * What the gate expects as answer to a malformed request (T-NEG-02, T-NEG-06): an error response if the request
-     * carries a value the response can echo as request ID; otherwise the platform cannot build a correlatable response,
-     * so no response is accepted as well. Never a success.
+     * carries a value the response can echo as request ID (see {@link Format#acceptedEchoes}); otherwise the platform
+     * cannot build a correlatable response, so no response is accepted as well. Never a success.
      */
     static Expectation forMalformed(ParsedMessage request, Format format) {
         return format.acceptedEchoes(request).isEmpty() ? Expectation.NO_SUCCESS : Expectation.ERROR;
