@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DS3-DG: DS3 with dangerous goods on board (UN 1263 paint in steel drums, ADN).
+  Subsets EU01, EU05c. Mode of transport: inland waterway (8). All data are fictitious.
+-->
+<SpecifiedSupplyChainConsignment xmlns="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ram:CarrierAcceptanceDateTime>
+    <udt:DateTimeString format="205">202609150800+0200</udt:DateTimeString>
+  </ram:CarrierAcceptanceDateTime>
+  <ram:GrossWeightMeasure unitCode="KGM">850000</ram:GrossWeightMeasure>
+  <ram:ConsignorTradeParty>
+    <ram:Name>TST Synthetic Consignor &amp; Kähne OHG</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>47119</ram:PostcodeCode>
+      <ram:PostOfficeBox>PF 3001</ram:PostOfficeBox>
+      <ram:StreetName>TST Synthetic Hafenkai Ruhrort-Süd</ram:StreetName>
+      <ram:CityName>Duisburg</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Nordrhein-Westfalen</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>1</ram:BuildingNumber>
+      <ram:DepartmentName>TST Synthetic Port Shipping Dept. 1</ram:DepartmentName>
+      <ram:AdditionalStreetName>Kai 12</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:ConsignorTradeParty>
+  <ram:ConsigneeTradeParty>
+    <ram:Name>TST Synthetic Consignee Haven BV</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>3011 AB</ram:PostcodeCode>
+      <ram:StreetName>Synthetische Havenstraat</ram:StreetName>
+      <ram:CityName>Rotterdam</ram:CityName>
+      <ram:CountryID>NL</ram:CountryID>
+      <ram:BuildingNumber>30</ram:BuildingNumber>
+    </ram:PostalTradeAddress>
+  </ram:ConsigneeTradeParty>
+  <ram:CarrierAcceptanceLogisticsLocation>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>47119</ram:PostcodeCode>
+      <ram:StreetName>TST Synthetic Hafenkai Ruhrort-Süd</ram:StreetName>
+      <ram:CityName>Duisburg</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Nordrhein-Westfalen</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>1</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Kai 12</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:CarrierAcceptanceLogisticsLocation>
+  <ram:ConsigneeReceiptLogisticsLocation>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>3011 AB</ram:PostcodeCode>
+      <ram:StreetName>Synthetische Havenstraat</ram:StreetName>
+      <ram:CityName>Rotterdam</ram:CityName>
+      <ram:CountryID>NL</ram:CountryID>
+      <ram:CountrySubDivisionName>Zuid-Holland</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>30</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Kade 7</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:ConsigneeReceiptLogisticsLocation>
+  <ram:IncludedSupplyChainConsignmentItem>
+    <ram:ApplicableTransportDangerousGoods>
+      <ram:UNDGIdentificationCode>1263</ram:UNDGIdentificationCode>
+      <ram:TechnicalName languageID="en">PAINT</ram:TechnicalName>
+      <ram:PackagingDangerLevelCode>II</ram:PackagingDangerLevelCode>
+      <ram:GrossWeightMeasure unitCode="KGM">420</ram:GrossWeightMeasure>
+      <ram:ProperShippingName languageID="en">PAINT</ram:ProperShippingName>
+      <ram:SpecifiedLogisticsPackage>
+        <ram:ItemQuantity>12</ram:ItemQuantity>
+        <ram:Type languageID="en">Steel drum</ram:Type>
+        <ram:PhysicalLogisticsShippingMarks>
+          <ram:Marking languageID="en">3</ram:Marking>
+        </ram:PhysicalLogisticsShippingMarks>
+      </ram:SpecifiedLogisticsPackage>
+    </ram:ApplicableTransportDangerousGoods>
+  </ram:IncludedSupplyChainConsignmentItem>
+  <ram:MainCarriageLogisticsTransportMovement>
+    <ram:ModeCode>8</ram:ModeCode>
+    <ram:UsedLogisticsTransportMeans>
+      <ram:ID schemeAgencyID="6">04807132</ram:ID>
+      <ram:RegistrationTradeCountry>
+        <ram:ID>DE</ram:ID>
+      </ram:RegistrationTradeCountry>
+    </ram:UsedLogisticsTransportMeans>
+  </ram:MainCarriageLogisticsTransportMovement>
+</SpecifiedSupplyChainConsignment>

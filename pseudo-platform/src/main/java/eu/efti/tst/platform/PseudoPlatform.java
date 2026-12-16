@@ -86,7 +86,7 @@ public class PseudoPlatform {
     private void upload(DataSet dataSet, String testCaseId) {
         String requestId = UUID.randomUUID().toString();
         send(properties.gatePartyId(), MessageRecord.conversationIdFor(testCaseId), null,
-                behaviour.identifierUpload(requestId, dataSet));
+                behaviour.identifierUpload(requestId, properties.gatePartyId(), properties.ownPartyId(), dataSet));
     }
 
     private void apply(DataSet dataSet) {

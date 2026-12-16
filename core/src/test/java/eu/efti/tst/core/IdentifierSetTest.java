@@ -29,6 +29,10 @@ class IdentifierSetTest {
             "A|PL,B|SE; B|SE,A|PL; true",
             "A|PL; A|PL,A|PL; false",
             "A|PL,B|SE; A|PL; false",
+            // values empty on all compared fields are left out on both sides, e.g. of values with one field per value
+            "A|PL,|SE; A|; true",
+            "EQ1|||,|PL||,||TE|,|||1; EQ1|||,|PL||,||TE|; true",
+            "EQ1|||,|PL||,||TE|,|||1; EQ1|||,|CZ||,||TE|; false",
             // a value the registry does not hold
             "; A|PL; false",
             "; ; true"})

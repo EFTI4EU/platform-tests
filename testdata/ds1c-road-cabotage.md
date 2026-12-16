@@ -51,20 +51,20 @@ A Polish carrier performs a domestic carriage within Germany: a cabotage operati
 | Consignor - postcode | `04109` |
 | Consignor - street | `Musterstrasse` |
 | Gross weight of the consignment (eFTI41) | `12500 KGM` |
-| Dangerous goods indicator (eFTI1451) | `false` |
+| Dangerous goods on board | no (ri-v0.5: `false`; xm-v1.0-beta: not part of the data set, the identifier upload carries code `2`) |
 | Mode of transport (eFTI581) | `3` (road) |
-| Transport means - registration plate (eFTI618) | `BAB132` (deliberate typo), corrected to `BAB123` |
+| Transport means - registration plate (eFTI618) | `BAB132` (deliberate typo), corrected to `BAB123`; scheme agency `ZZZ` (mutually defined) |
 | Transport means - registration country (eFTI620) | `PL` |
-| Transport means - type code (eFTI617) | `31` (truck) |
-| Goods description (eFTI699) | `Machine parts on 24 euro pallets: steel flanges, gaskets and ball bearings, packed in cardboard boxes, stretch-wrapped. Free-text element filled to its maximum length of 512 characters for the round-trip test, padded with digits: 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901` |
+| Transport means - type code (eFTI617) | `3100` (truck, tautliner with removal trailer) |
+| Goods description (eFTI699) | `Machine parts on 24 euro pallets: steel flanges, gaskets and ball bearings, packed in cardboard boxes, stretch-wrapped. Free-text element filled to its maximum length of 512 characters for the round-trip test, padded with digits: 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901` (language `en`) |
 | Packages - quantity (eFTI685) | `24` |
-| Packages - marking text (eFTI691) | `TST-MARK-0024` |
+| Packages - marking text (eFTI691) | `TST-MARK-0024` (language `en`) |
 | Packages - type code (eFTI688) | `PX` (pallet) |
 | First trailer - category code (eFTI378) | `TE` (trailer) |
-| First trailer - identifier (eFTI374) | `PO4711T` |
+| First trailer - identifier (eFTI374) | `PO4711T` (scheme agency `502`, UIRR) |
 | First trailer - registration country (eFTI578) | `PL` |
 | First trailer - sequence number (eFTI987) | `1` |
 | Second trailer - category code (eFTI378) | `TE` (trailer) |
-| Second trailer - identifier (eFTI374) | `LTC4712T` |
+| Second trailer - identifier (eFTI374) | `LTC4712T` (scheme agency `502`, UIRR) |
 | Second trailer - registration country (eFTI578) | `DE` |
 | Second trailer - sequence number (eFTI987) | `2` |

@@ -98,10 +98,15 @@ public final class PlatformBehaviour {
         }
     }
 
-    /** The identifier upload (create or full replacement of the registry record) for the data set. */
-    public String identifierUpload(String requestId, DataSet dataSet) {
-        return format.render("identifier-upload", Map.of("requestId", requestId, "datasetId", dataSet.id(),
-                "identifiers", format.deriveIdentifiers(dataSet.xml())));
+    /**
+     * The identifier upload (create or full replacement of the registry record) for the data set.
+     *
+     * @param gateId     gate identifier of the UIL
+     * @param platformId platform identifier of the UIL
+     */
+    public String identifierUpload(String requestId, String gateId, String platformId, DataSet dataSet) {
+        return format.render("identifier-upload", Map.of("requestId", requestId, "gateId", gateId, "platformId", platformId,
+                "datasetId", dataSet.id(), "identifiers", format.deriveIdentifiers(dataSet.xml())));
     }
 
     public boolean isRoadTransport(String datasetXml) {
@@ -130,8 +135,8 @@ public final class PlatformBehaviour {
     /**
      * The payload answering a message from the gate, empty if the platform does not answer it: responses are not
      * answered, nor are requests lacking the data set, gate or platform ID. A request without request ID and a message
-     * that is not of the format are answered with an error that echoes none, which the gate pairs by its AS4
-     * RefToMessageId; as the kind of such a message is unknown, its error is a data response.
+     * that is not of the format are answered with an error under a new request ID (a format may require one), which the
+     * gate pairs by its AS4 RefToMessageId; as the kind of such a message is unknown, its error is a data response.
      *
      * @param dataSets data sets by ID
      * @param messages the messages exchanged so far, in which a follow-up must find the data request it refers to
@@ -148,7 +153,7 @@ public final class PlatformBehaviour {
                                             : format.filterBySubsets(dataSet.xml(), message.subsetIds())));
             case FOLLOW_UP -> answer(message, "follow-up-ack", dataSets, messages,
                     (requestId, dataSet) -> Map.of("requestId", requestId));
-            case UNKNOWN -> Optional.of(error("data-response", "", format.invalidRequestStatus(),
+            case UNKNOWN -> Optional.of(error("data-response", UUID.randomUUID().toString(), format.invalidRequestStatus(),
                     "Not a message of format " + format.version()));
             default -> Optional.empty();
         };
@@ -166,7 +171,8 @@ public final class PlatformBehaviour {
         }
         Optional<String> echoedRequestId = format.correlationKey(message);
         if (echoedRequestId.isEmpty()) {
-            return Optional.of(error(templatePrefix, "", format.invalidRequestStatus(), "Missing request ID"));
+            return Optional.of(error(templatePrefix, UUID.randomUUID().toString(), format.invalidRequestStatus(),
+                    "Missing request ID"));
         }
         String requestId = echoedRequestId.get();
         String datasetId = message.datasetId().get();

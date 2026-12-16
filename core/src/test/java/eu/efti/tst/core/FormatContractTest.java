@@ -12,14 +12,17 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.IOException;
+import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -36,6 +39,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FormatContractTest {
 
     private static final Path TEST_DATA_DIR = Path.of("..", "testdata");
+    private static final Pattern STATEMENT_CODE = Pattern.compile("<(\\w+:)?(?i:s)tatementCode>");
+    private static final Pattern STATEMENT = Pattern.compile("\\s*<(\\w+:)?(?i:c)onfirmedDocumentAuthentication>\\s*"
+            + "<(\\w+:)?(?i:s)tatementCode>[^<]*</(\\w+:)?(?i:s)tatementCode>\\s*</(\\w+:)?(?i:c)onfirmedDocumentAuthentication>");
     private static final Map<Path, Format> LOADED = new ConcurrentHashMap<>();
     private static final Map<String, MessageKind> REGULAR_TEMPLATES = Map.of(
             "data-request", MessageKind.DATA_REQUEST, "follow-up", MessageKind.FOLLOW_UP,
@@ -49,6 +55,21 @@ class FormatContractTest {
             return Stream.concat(folders.filter(folder -> Files.exists(folder.resolve("format.properties"))).toList().stream(),
                     Stream.of(Fixtures.FORMAT_DIR));
         }
+    }
+
+    private static Properties properties(Path formatDir) {
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(formatDir.resolve("format.properties"))) {
+            properties.load(reader);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return properties;
+    }
+
+    /** The formats whose subset annotations come from a file instead of the XSD. */
+    static Stream<Path> formatsWithAnnotationFile() throws IOException {
+        return formats().filter(dir -> properties(dir).containsKey("annotation.file"));
     }
 
     private static List<Path> testDataFiles(Path formatDir) {
@@ -88,7 +109,7 @@ class FormatContractTest {
 
     /** The test data sets holding a signature or stamp statement code, which the platform assigns itself. */
     static Stream<Arguments> testDataWithStatementCodes() throws IOException {
-        return testData().filter(arguments -> Fixtures.read((Path) arguments.get()[1]).contains("<statementCode>"));
+        return testData().filter(arguments -> STATEMENT_CODE.matcher(Fixtures.read((Path) arguments.get()[1])).find());
     }
 
     private static List<Path> operatorValues() throws IOException {
@@ -124,6 +145,56 @@ class FormatContractTest {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         return factory.newDocumentBuilder().parse(xml.toFile()).getDocumentElement();
+    }
+
+    private static Stream<Element> children(Element parent, String localName) {
+        return Xml.childElements(parent).stream().filter(child -> child.getLocalName().equals(localName));
+    }
+
+    private static String typeKey(String namespace, String name) {
+        return "{" + namespace + "}" + name;
+    }
+
+    /** Collects the global complex types of the XSD and of the XSDs it imports or includes. */
+    private static void collectComplexTypes(Path xsd, Map<String, Element> types, Set<Path> visited) {
+        if (!visited.add(xsd.normalize())) {
+            return;
+        }
+        Element schema = Xml.parse(xsd).getDocumentElement();
+        children(schema, "complexType").forEach(type ->
+                types.put(typeKey(schema.getAttribute("targetNamespace"), type.getAttribute("name")), type));
+        Stream.of("import", "include").flatMap(kind -> children(schema, kind))
+                .forEach(reference -> collectComplexTypes(xsd.resolveSibling(reference.getAttribute("schemaLocation")), types, visited));
+    }
+
+    private static Stream<Element> elementDeclarations(Element contentModel) {
+        return Xml.childElements(contentModel).stream().flatMap(child -> switch (child.getLocalName()) {
+            case "element" -> Stream.of(child);
+            case "sequence", "choice", "all" -> elementDeclarations(child);
+            default -> Stream.empty();
+        });
+    }
+
+    /** The declarations of the child elements of an element declaration, none if its type is simple. */
+    private static Stream<Element> childDeclarations(Element declaration, Map<String, Element> types) {
+        String type = declaration.getAttribute("type");
+        int colon = type.indexOf(':');
+        Stream<Element> complexType = type.isEmpty() ? children(declaration, "complexType") : Stream.ofNullable(types.get(
+                typeKey(declaration.lookupNamespaceURI(colon < 0 ? null : type.substring(0, colon)), type.substring(colon + 1))));
+        return complexType.flatMap(FormatContractTest::elementDeclarations);
+    }
+
+    /** The documented ID of every element declared below the declaration, each with the path of its element. */
+    private static Stream<Map.Entry<String, String>> documentedIds(Element declaration, String path, String idElement,
+                                                                   Map<String, Element> types) {
+        return childDeclarations(declaration, types).flatMap(child -> {
+            String childPath = path + "/" + child.getAttribute("name");
+            Stream<Map.Entry<String, String>> id = children(child, "annotation")
+                    .flatMap(annotation -> children(annotation, "documentation"))
+                    .flatMap(documentation -> children(documentation, idElement))
+                    .map(documented -> Map.entry(documented.getTextContent().strip(), childPath));
+            return Stream.concat(id, documentedIds(child, childPath, idElement, types));
+        });
     }
 
     private static boolean containsToken(String text, String value) {
@@ -186,14 +257,17 @@ class FormatContractTest {
     void invalidFaultTemplatesKeepAllReferencesButViolateTheSchema(Path dir) {
         Format format = format(dir);
 
-        for (String template : List.of("data-request-invalid", "follow-up-invalid")) {
+        Map.of("data-request-invalid", "data-request", "follow-up-invalid", "follow-up").forEach((template, regularTemplate) -> {
             ParsedMessage message = parse(format, format.render(template, allValues(dir)));
+            ParsedMessage regular = parse(format, format.render(regularTemplate, allValues(dir)));
             assertThat(format.validateSchema(message.record().payload())).as(template).isNotEmpty();
-            assertThat(message.requestId()).as(template).contains("req-1");
+            // a follow-up may carry the request ID of the data request it refers to as its only one
+            assertThat(message.requestId()).as(template).isPresent().isEqualTo(regular.requestId());
+            assertThat(message.referencedRequestId()).as(template).isEqualTo(regular.referencedRequestId());
             assertThat(message.gateId()).as(template).contains(Fixtures.GATE);
             assertThat(message.platformId()).as(template).contains(Fixtures.PLATFORM);
             assertThat(message.datasetId()).as(template).contains(Fixtures.DATASET_ID);
-        }
+        });
     }
 
     @ParameterizedTest
@@ -231,13 +305,17 @@ class FormatContractTest {
 
     @ParameterizedTest
     @MethodSource("formats")
-    void unknownSubsetFaultTemplateIsValidAndAddsOneSubsetTheFormatDoesNotKnow(Path dir) {
+    void unknownSubsetFaultTemplateAddsOneSubsetTheFormatDoesNotKnow(Path dir) {
         Format format = format(dir);
         Map<String, String> values = allValues(dir);
 
         ParsedMessage message = parse(format, format.render("data-request-unknown-subset", values));
 
-        assertThat(format.validateSchema(message.record().payload())).isEmpty();
+        assertThat(message.kind()).isEqualTo(MessageKind.DATA_REQUEST);
+        // a format whose schema restricts subset IDs to a code list states that as limitation
+        if (format.limitation("T-NEG-05").isEmpty()) {
+            assertThat(format.validateSchema(message.record().payload())).isEmpty();
+        }
         assertThat(format.validateRules(message.record().payload())).isEmpty();
         assertThat(message.subsetIds()).containsAll(List.of(values.get("subsetIds").split(" ")));
         assertThat(format.subsets()).containsAll(List.of(values.get("subsetIds").split(" ")));
@@ -264,7 +342,7 @@ class FormatContractTest {
         Format format = format(dir);
         Set<String> subsets = subsetsOf(dir, file);
         String dataset = Fixtures.read(file);
-        String withoutNonAscii = dataset.replaceAll("\\s*<(\\w+)[^>]*>[^<]*[^\\x00-\\x7F<][^<]*</\\1>", "");
+        String withoutNonAscii = dataset.replaceAll("\\s*<([\\w:]+)[^>]*>[^<]*[^\\x00-\\x7F<][^<]*</\\1>", "");
 
         assertThat(format.roundTrip(dataset, format.filterBySubsets(withoutNonAscii, subsets), subsets).differences()).isNotEmpty();
     }
@@ -298,10 +376,9 @@ class FormatContractTest {
     void responseWithoutTheStatementCodesThePlatformAssignsPasses(Path dir, Path file, Set<String> subsets) {
         Format format = format(dir);
         String dataset = Fixtures.read(file);
-        String filtered = format.filterBySubsets(dataset.replaceAll("\\s*<confirmedDocumentAuthentication>\\s*"
-                + "<statementCode>[^<]*</statementCode>\\s*</confirmedDocumentAuthentication>", ""), subsets);
+        String filtered = format.filterBySubsets(STATEMENT.matcher(dataset).replaceAll(""), subsets);
 
-        assertThat(filtered).doesNotContain("<statementCode>");
+        assertThat(STATEMENT_CODE.matcher(filtered).find()).isFalse();
         assertThat(format.validateSchema(format.render("data-response-success", Map.of("requestId", "req-1",
                 "dataset", filtered)))).isEmpty();
         assertThat(format.compositionViolations(filtered, subsets)).isEmpty();
@@ -326,16 +403,79 @@ class FormatContractTest {
         Format format = format(dir);
         String dataset = Fixtures.read(file);
         String upload = format.render("identifier-upload", Map.of("requestId", "u-1", "datasetId", Fixtures.DATASET_ID,
-                "identifiers", format.deriveIdentifiers(dataset)));
+                "gateId", Fixtures.GATE, "platformId", Fixtures.PLATFORM, "identifiers", format.deriveIdentifiers(dataset)));
         IdentifierSet fromDataset = format.identifiers(dataset);
+        IdentifierSet fromUpload = format.identifiers(parse(format, upload).identifiers().orElseThrow());
 
         assertThat(format.validateSchema(upload)).isEmpty();
         assertThat(format.validateRules(upload)).isEmpty();
-        assertThat(format.identifiers(parse(format, upload).identifiers().orElseThrow())).isEqualTo(fromDataset);
-        assertThat(fromDataset.values()).containsOnlyKeys(Arrays.asList(IdentifierType.values()));
         assertThat(fromDataset.get(IdentifierType.MODE_OF_TRANSPORT)).isNotEmpty();
-        assertThat(fromDataset.get(IdentifierType.DANGEROUS_GOODS)).isNotEmpty();
+        assertThat(fromUpload.get(IdentifierType.DANGEROUS_GOODS)).isNotEmpty();
+        // a format whose data set holds no dangerous goods code derives it for the upload from other elements
+        assertThat(IdentifierType.values())
+                .filteredOn(type -> type != IdentifierType.DANGEROUS_GOODS || !fromDataset.get(type).isEmpty())
+                .allSatisfy(type -> assertThat(fromUpload.get(type)).as(type.toString()).isEqualTo(fromDataset.get(type)));
+        assertThat(fromDataset.values()).containsOnlyKeys(Arrays.asList(IdentifierType.values()));
         assertThat(format.identifiers(format.filterBySubsets(dataset, subsets)).values())
                 .containsOnlyKeys(Arrays.asList(IdentifierType.values()));
+    }
+
+    /** The data set without the elements at the path (local names below the root). */
+    private static String without(String dataset, List<String> path) {
+        Element root = Xml.parse(dataset).getDocumentElement();
+        List<Element> elements = List.of(root);
+        for (String name : path) {
+            elements = elements.stream().flatMap(element -> Xml.childElements(element).stream())
+                    .filter(child -> child.getLocalName().equals(name)).toList();
+        }
+        elements.forEach(element -> element.getParentNode().removeChild(element));
+        return Xml.serialize(root);
+    }
+
+    /**
+     * Subset statuses are looked up by documented ID alone: an ID without entry would silently belong to no subset,
+     * and an ID documented for several elements would give all of them the same statuses.
+     */
+    @ParameterizedTest
+    @MethodSource("formatsWithAnnotationFile")
+    void annotationFileHasOneEntryPerDocumentedIdOfTheDataSetAndEveryIdBelongsToOneElement(Path dir) {
+        Properties properties = properties(dir);
+        Path xsd = dir.resolve(properties.getProperty("dataset.xsd"));
+        Map<String, Element> types = new HashMap<>();
+        collectComplexTypes(xsd, types, new HashSet<>());
+        Element dataset = Xml.parse(xsd).getDocumentElement();
+        for (String name : properties.getProperty("dataset.element").split("/")) {
+            Stream<Element> declarations = dataset.getLocalName().equals("schema") ? children(dataset, "element")
+                    : childDeclarations(dataset, types);
+            dataset = declarations.filter(declaration -> declaration.getAttribute("name").equals(name)).findFirst().orElseThrow();
+        }
+        Map<String, List<String>> pathsById = documentedIds(dataset, "", properties.getProperty("annotation.documentedId"), types)
+                .collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+        Element annotations = Xml.parse(dir.resolve(properties.getProperty("annotation.file"))).getDocumentElement();
+        List<String> entries = children(annotations, properties.getProperty("annotation.element"))
+                .map(entry -> entry.getAttribute(properties.getProperty("annotation.id"))).toList();
+
+        assertThat(pathsById.keySet()).containsExactlyInAnyOrderElementsOf(entries);
+        assertThat(pathsById).allSatisfy((id, paths) -> assertThat(paths).as(id).hasSize(1));
+    }
+
+    @ParameterizedTest
+    @MethodSource("testData")
+    void identifierFieldsComeFromTheDataSetElementsTheFormatNamesForThem(Path dir, Path file) {
+        Format format = format(dir);
+        String dataset = Fixtures.read(file);
+        Properties properties = properties(dir);
+
+        for (IdentifierType type : IdentifierType.values()) {
+            List<String> paths = Arrays.stream(properties.getProperty("identifier." + type + ".dataset").split(",", -1))
+                    .map(String::strip).toList();
+            for (int field = 0; field < paths.size(); field++) {
+                if (!paths.get(field).isEmpty()) {
+                    String withoutElement = without(dataset, List.of(paths.get(field).split("/")));
+                    assertThat(IdentifierSet.nonEmptyFields(format.identifiers(withoutElement).get(type)))
+                            .as(type + " field " + field).doesNotContain(field);
+                }
+            }
+        }
     }
 }

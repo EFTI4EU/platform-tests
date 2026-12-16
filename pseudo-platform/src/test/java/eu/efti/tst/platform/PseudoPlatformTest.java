@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 /** The stateful platform against the real Domibus client and a local server that answers like the WS plugin. */
 class PseudoPlatformTest {
 
-    private static final Path FORMAT_DIR = Path.of("..", "formats", "ri-v0.5");
+    private static final Path FORMAT_DIR = Path.of("..", "formats", "xm-v1.0-beta");
     private static final Format FORMAT = Format.load(FORMAT_DIR);
     private static final PlatformBehaviour BEHAVIOUR = PlatformBehaviour.load(FORMAT_DIR);
     private static final String DS1 = read(FORMAT_DIR.resolve("testdata/ds1-road.xml"));

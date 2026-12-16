@@ -33,21 +33,21 @@ A swap body on a semi-trailer is carried by road from the consignor in Leipzig t
 | Consignor - postcode | `04109` |
 | Consignor - street | `TST Synthetic Logistikpark Südring` |
 | Gross weight of the consignment (eFTI41) | `12500 KGM` |
-| Dangerous goods indicator (eFTI1451) | `false` |
+| Dangerous goods on board | no (ri-v0.5: `false`; xm-v1.0-beta: not part of the data set, the identifier upload carries code `2`) |
 | Mode of transport (eFTI581) | `3` (road) |
 | Sequence number of the transport movement (eFTI1022) | `1` |
 | Unloading - name of the certifying (stamping) party (eFTI605) | `TST Synthetic Rail Authority Leipzig` |
 | Unloading - role code of the certifying party (eFTI606) | `T1` (rail authority) |
 | Unloading - location name (eFTI602) | `TST Synthetic KV-Terminal Leipzig` |
 | Unloading - scheduled date (eFTI598) | `20260915` (format `102`) |
-| Transport means - registration plate (eFTI618) | `BAB132` (deliberate typo), corrected to `BAB123` |
+| Transport means - registration plate (eFTI618) | `BAB132` (deliberate typo), corrected to `BAB123`; scheme agency `ZZZ` (mutually defined) |
 | Transport means - registration country (eFTI620) | `DE` |
 | Transport document - type code (eFTI169) | `730` (road consignment note) |
 | Carried equipment - category code (eFTI450) | `SW` (swap body) |
-| Carried equipment - identifier (eFTI448) | `TSTA4711230` |
+| Carried equipment - identifier (eFTI448) | `TSTA4711230` (scheme agency `502`, UIRR) |
 | Carried equipment - sequence number (eFTI1000) | `1` |
 | Transport equipment - category code (eFTI378) | `SM` (semi-trailer) |
-| Transport equipment - identifier (eFTI374) | `LTC4711T` |
+| Transport equipment - identifier (eFTI374) | `LTC4711T` (scheme agency `502`, UIRR) |
 | Transport equipment - registration country (eFTI578) | `DE` |
 | Transport equipment - sequence number (eFTI987) | `1` |
 
@@ -55,7 +55,7 @@ A swap body on a semi-trailer is carried by road from the consignor in Leipzig t
 
 | Data element | Value |
 |---|---|
-| Dangerous goods indicator (eFTI1451) | `true` instead of `false` |
+| Dangerous goods on board | yes instead of no (ri-v0.5: `true`; xm-v1.0-beta: code `1` in the identifier upload) |
 | Consignee - name (eFTI68) | `TST Synthetic Consignee Logistica` |
 | Consignee - building number | `42` |
 | Consignee - city | `Verona` |
@@ -63,8 +63,8 @@ A swap body on a semi-trailer is carried by road from the consignor in Leipzig t
 | Consignee - postcode | `37135` |
 | Consignee - street | `Via Sintetica` |
 | Dangerous goods packages - quantity (eFTI296) | `12` |
-| Dangerous goods packages - danger label (eFTI301) | `3` |
-| Dangerous goods packages - packaging type (eFTI298) | `Steel drum` |
+| Dangerous goods packages - danger label (eFTI301) | `3` (language `en`) |
+| Dangerous goods packages - packaging type (eFTI298) | `Steel drum` (language `en`) |
 | Dangerous goods - gross weight (eFTI238) | `420 KGM` |
 | Dangerous goods - packing group (eFTI236) | `II` |
 | Dangerous goods - tunnel restriction code (eFTI255) | `D/E` |

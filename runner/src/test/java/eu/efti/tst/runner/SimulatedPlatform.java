@@ -80,8 +80,11 @@ final class SimulatedPlatform implements Transport, Operator {
         BLANK_ERROR_DESCRIPTIONS,
         /** Success responses carry the UIL of the request, including foreign identifiers. */
         ECHOES_UIL,
-        /** Acknowledgements echo the follow-up's own request ID instead of the one of the referenced data request. */
-        ECHOES_OWN_FOLLOW_UP_ID,
+        /**
+         * Acknowledgements echo another request ID than the one of the referenced data request: the follow-up's own one
+         * if it has one, else a new one.
+         */
+        ECHOES_OTHER_THAN_THE_DATA_REQUEST,
         /** After the consignee signature, data requests are answered with an error. */
         REJECTS_AFTER_DELIVERY,
         /** After the consignee signature, data requests are answered twice, the second time after {@link #SECOND_RESPONSE_DELAY}. */
@@ -98,8 +101,7 @@ final class SimulatedPlatform implements Transport, Operator {
         OMITS_ACTUAL_DELIVERY_DATE,
         /**
          * Data responses hold the same values in another notation: weights with decimals, the carrier acceptance date
-         * in UTC, country codes surrounded by whitespace, umlauts as letter plus combining diaeresis and the language
-         * of the goods description as attribute.
+         * in UTC, country codes surrounded by whitespace, and umlauts as letter plus combining diaeresis.
          */
         OTHER_NOTATION_IN_RESPONSES,
         /** Identifier uploads carry a carrier acceptance date of only zeros. */
@@ -198,7 +200,8 @@ final class SimulatedPlatform implements Transport, Operator {
             outbox.add(new Pending(lastUpload, MessageRecord.conversationIdFor(testCaseId), null, Instant.now()));
         }
         lastUpload = Fixtures.identifierUpload(current().id, faults.contains(Fault.ZERO_CARRIER_ACCEPTANCE_DATE)
-                ? identifiersOf.replaceFirst("(<carrierAcceptanceDateTime formatId=\"205\">)[^<]+", "$1000000000000+0000")
+                ? identifiersOf.replaceFirst("(<ram:CarrierAcceptanceDateTime>\\s*<udt:DateTimeString format=\"205\">)[^<]+",
+                "$1000000000000+0000")
                 : identifiersOf);
         outbox.add(new Pending(lastUpload, MessageRecord.conversationIdFor(testCaseId), null, Instant.now()));
     }
@@ -245,12 +248,12 @@ final class SimulatedPlatform implements Transport, Operator {
         String dataset = faults.contains(Fault.OMITS_TRANSPORT_MEANS_ID)
                 ? Fixtures.without(target.xml, target.plan.config().transportMeansCorrected())
                 : faults.contains(Fault.OMITS_ACTUAL_DELIVERY_DATE) && target.delivered
-                ? target.xml.replaceFirst("<actualOccurrenceDateTime [^>]*>[^<]*</actualOccurrenceDateTime>", "")
+                ? target.xml.replaceFirst("(?s)<ram:ActualOccurrenceDateTime>.*?</ram:ActualOccurrenceDateTime>", "")
                 : target.xml;
         String notated = faults.contains(Fault.OTHER_NOTATION_IN_RESPONSES)
-                ? dataset.replaceAll("(<grossWeight [^>]*>[0-9]+)<", "$1.000<").replace(">202609150800+0200<", ">202609150600+0000<")
-                .replaceAll("<countryCode>([^<]*)</countryCode>", "<countryCode>\n  $1 </countryCode>")
-                .replace(">M\u00FCnchen<", ">Mu\u0308nchen<").replace("<identificationText>", "<identificationText languageId=\"en\">")
+                ? dataset.replaceAll("(<ram:GrossWeightMeasure [^>]*>[0-9]+)<", "$1.000<").replace(">202609150800+0200<", ">202609150600+0000<")
+                .replaceAll("<ram:CountryID>([^<]*)</ram:CountryID>", "<ram:CountryID>\n  $1 </ram:CountryID>")
+                .replace(">M\u00FCnchen<", ">Mu\u0308nchen<")
                 : dataset;
         return faults.contains(Fault.DOES_NOT_FILTER) ? FORMAT.render("data-response-success", Map.of("requestId", requestId, "dataset", notated))
                 : Fixtures.dataResponse(requestId, notated, faults.contains(Fault.IGNORES_SUBSETS) || request.subsetIds().isEmpty()
@@ -268,8 +271,12 @@ final class SimulatedPlatform implements Transport, Operator {
         request.requestId().filter(id -> request.kind() == MessageKind.DATA_REQUEST && request.datasetId().isPresent())
                 .ifPresent(id -> dataRequests.put(id, request.datasetId().orElseThrow()));
         boolean active = current().active;
-        Optional<String> echo = faults.contains(Fault.ECHOES_OWN_FOLLOW_UP_ID) ? request.requestId() : FORMAT.correlationKey(request);
-        String requestId = echo.orElse("");
+        Optional<String> echo = faults.contains(Fault.ECHOES_OTHER_THAN_THE_DATA_REQUEST)
+                ? Optional.of(request.requestId().filter(id -> !request.referencedRequestId().equals(Optional.of(id)))
+                        .orElseGet(() -> UUID.randomUUID().toString()))
+                : FORMAT.correlationKey(request);
+        // a request without request ID is answered under a new one, as a format may require one
+        String requestId = echo.orElseGet(() -> UUID.randomUUID().toString());
         boolean acceptsEverything = active && faults.contains(Fault.ACCEPTS_EVERYTHING);
         MessageKind kind = acceptsEverything && request.kind() == MessageKind.UNKNOWN ? MessageKind.DATA_REQUEST : request.kind();
         Optional<Rejection> rejection = (acceptsEverything ? Optional.<Rejection>empty() : rejection(request))
@@ -374,7 +381,8 @@ final class SimulatedPlatform implements Transport, Operator {
         }
         dataset.xml = dataset.xml.replace(typo, dataset.plan.config().transportMeansCorrected());
         if (faults.contains(Fault.PARTIAL_UPDATE_BEFORE_FULL)) {
-            upload(dataset.xml.replaceAll("(?s)<usedTransportEquipment>.*</usedTransportEquipment>", ""), TestCaseIds.RUN_03);
+            upload(dataset.xml.replaceAll("(?s)<ram:UtilizedLogisticsTransportEquipment>.*</ram:UtilizedLogisticsTransportEquipment>", ""),
+                    TestCaseIds.RUN_03);
         }
         if (!faults.contains(Fault.NO_UPLOAD_AFTER_CORRECTION)) {
             upload(faults.contains(Fault.STALE_UPLOAD_AFTER_CORRECTION) ? before : dataset.xml, TestCaseIds.RUN_03);

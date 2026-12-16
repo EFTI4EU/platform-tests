@@ -90,11 +90,10 @@ To start a run on a clean page, click **Clear data sets and messages** at the to
 - An **eDelivery AS4 access point** (e.g. Domibus) that you can configure, reachable from Docker on your
   machine (or from the machine where you run the setup).
 - Its **certificate** (public part, PEM file) used for signing and encryption.
-- Support for the **message format** the test runner speaks: the eDelivery payloads of the eFTI reference
-  implementation, see `formats/ri-v0.5/xsd/edelivery/` and the example messages in `formats/ri-v0.5/templates/`.
-  Two rules of the eFTI technical guidance that the reference implementation does not follow: every response
-  sets the AS4 **RefToMessageId** to the AS4 message ID of the request it answers, and a follow-up acknowledgement
-  echoes the request ID of the *data request* the follow-up refers to (`uilQueryRequestId`), not the follow-up's own.
+- Support for the **message format** the test runner speaks: the official eFTI XML schema V1.0.0 beta, see the
+  schema of each message in `formats/xm-v1.0-beta/xsd/` and the example messages in `formats/xm-v1.0-beta/templates/`.
+  In addition, every response must set the AS4 **RefToMessageId** to the AS4 message ID of the request it answers
+  (eFTI technical guidance).
 - A user interface (or API) where an operator can create a data set from given values, apply the carrier
   and consignee signatures and edit the identifier of the transport means.
 
@@ -120,13 +119,14 @@ sh tst.sh onboard myplatform http://host.docker.internal:8080/domibus/services/m
   `http://domibus:8080/domibus/services/msh?domain=tstgate`. No service name (e.g. `domibus`, `mysql`) may occur
   twice on a shared network.
 - The certificate file of your access point.
-- Optional fourth argument: your platform ID as used in UILs, if it differs from the party ID.
+- Optional fourth argument: your platform ID as used in UILs, if it differs from the party ID. The schema allows
+  at most 17 characters for platform and gate IDs, so a longer party ID needs this argument.
 
 This registers your access point with the runner's access point (truststore and PMode) and creates `platforms/myplatform/`:
 
 | File | Use |
 |---|---|
-| `connection-info.txt` | **Everything you need to configure your access point**: the party ID and endpoint of the runner's access point, service, action, party ID type, message properties, security policy. |
+| `connection-info.txt` | **Everything you need to configure your access point**: the party ID and endpoint of the runner's access point, service, action, party ID type, message properties, security policy, and the gate ID and platform ID your identifier uploads carry in the UIL. |
 | `tstgate.pem` | The certificate of the runner's access point, generated for this installation; import it into your access point's truststore. |
 | `tst.yml` | The runner configuration for your platform. Fill in `report.platformVersion` and `report.company`, and list the data sets to run under `datasets:`. |
 

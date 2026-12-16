@@ -187,15 +187,24 @@ class NegativeCasesTest {
         ParsedMessage response = answer(uncorrelatable.request(), NO_REQUEST_ID_RESPONSE).message();
         Probe correlatable = dataRequestProbe("unknown data set", "req-1", Expectation.ERROR, Optional.empty());
         ParsedMessage otherResponse = answer(correlatable.request(), NO_REQUEST_ID_RESPONSE).message();
-        // as the schema validator reports it for a format requiring the request ID on responses
-        Finding missingRequestId = new Finding("T-DAT-01", response.record().as4MessageId(),
-                "Schema violation at 1:80: cvc-complex-type.4: Attribute 'requestId' must appear on the response.");
-        Finding otherViolation = new Finding("T-DAT-01", response.record().as4MessageId(),
-                "Schema violation at 1:80: cvc-complex-type.4: Attribute 'status' must appear on the response.");
+        // as the schema validator reports it for a response without the element holding the request ID or without its ID
+        Finding missingQuery = new Finding("T-DAT-01", response.record().as4MessageId(), "Schema violation at 1:80: "
+                + "cvc-complex-type.2.4.b: The content of element 'ExchangedDocument' is not complete. One of "
+                + "'{\"urn:x\":RequestedSpecifiedQuery}' is expected.");
+        Finding missingRequestId = new Finding("T-DAT-01", response.record().as4MessageId(), "Schema violation at 1:80: "
+                + "cvc-complex-type.2.4.b: The content of element 'ram:RequestedSpecifiedQuery' is not complete. One of "
+                + "'{\"urn:x\":ID}' is expected.");
+        Finding otherViolation = new Finding("T-DAT-01", response.record().as4MessageId(), "Schema violation at 1:80: "
+                + "cvc-complex-type.2.4.b: The content of element 'ram:IncludedNote' is not complete. One of "
+                + "'{\"urn:x\":Content}' is expected.");
+        Finding otherIdViolation = new Finding("T-DAT-01", response.record().as4MessageId(), "Schema violation at 1:80: "
+                + "cvc-complex-type.4: Attribute 'languageID' must appear on element 'ram:Content'.");
         List<Probe> probes = List.of(uncorrelatable, correlatable);
 
+        assertThat(NegativeCases.isExpectedReaction(missingQuery, response, probes, history)).isTrue();
         assertThat(NegativeCases.isExpectedReaction(missingRequestId, response, probes, history)).isTrue();
         assertThat(NegativeCases.isExpectedReaction(otherViolation, response, probes, history)).isFalse();
+        assertThat(NegativeCases.isExpectedReaction(otherIdViolation, response, probes, history)).isFalse();
         assertThat(NegativeCases.isExpectedReaction(missingRequestId, otherResponse, probes, history)).isFalse();
     }
 }

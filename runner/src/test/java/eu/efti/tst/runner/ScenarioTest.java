@@ -101,19 +101,17 @@ class ScenarioTest {
         assertThat(results).filteredOn(result -> result.outcome() != Outcome.PASSED)
                 .extracting(TestCaseResult::testCaseId, TestCaseResult::outcome)
                 .containsExactlyInAnyOrder(tuple("T-NEG-01", Outcome.NOT_APPLICABLE), tuple("T-NEG-10", Outcome.NOT_APPLICABLE));
-        assertThat(result(results, "T-NEG-04").note()).startsWith("observed: foreign platform ID: status "
-                + FORMAT.invalidRequestStatus() + "; foreign gate ID: success status; ");
+        String rejected = FORMAT.invalidRequestStatus();
+        assertThat(result(results, "T-NEG-04").note())
+                .isEqualTo("observed: foreign platform ID: status " + rejected + "; foreign gate ID: success status");
         assertThat(result(results, "T-NEG-05").note()).isEqualTo("observed: data request with an unknown subset: status "
-                + FORMAT.invalidRequestStatus());
-        assertThat(result(results, "T-RUN-02").note()).contains("UIL are not checked");
+                + rejected + "; " + FORMAT.limitation("T-NEG-05").orElseThrow());
+        // the identifier uploads carry the UIL, so it is checked
+        assertThat(result(results, "T-RUN-02").note()).isNull();
         // what the format cannot evaluate is stated with the result
-        assertThat(result(results, "T-DAT-01").note()).contains("field lengths and code lists are only checked as far as the schema");
-        assertThat(result(results, "T-DAT-02").note()).contains("gate and platform identifier, data set ID in responses, and message timestamp are not checked");
-        assertThat(result(results, "T-DAT-03").note()).contains("only the mode of transport and the dangerous goods indicator are checked");
-        assertThat(result(results, "T-ALL-03").note()).contains("has no message instance ID");
-        assertThat(result(results, "T-NEG-04").note()).contains("whether a success response carries the injected identifier is not checked");
-        assertThat(result(results, "T-NEG-08").note()).contains("whether a success acknowledgement carries the injected identifier is not checked");
-        assertThat(result(results, "T-RUN-05").note()).contains("(b) not applicable");
+        assertThat(List.of("T-DAT-01", "T-DAT-02", "T-DAT-03", "T-ALL-03")).allSatisfy(id ->
+                assertThat(result(results, id).note()).contains(FORMAT.limitation(id).orElseThrow()));
+        assertThat(result(results, "T-RUN-05").note()).isEqualTo(FORMAT.limitation("T-RUN-05").orElseThrow());
         // the draft was refused as a draft, not as an unknown data set (the ID was typed in upper case)
         assertThat(evidence.history().messages()).filteredOn(message -> message.kind() == MessageKind.DATA_RESPONSE)
                 .first().satisfies(response -> assertThat(response.description()).contains("The data set is a draft."));
@@ -137,6 +135,9 @@ class ScenarioTest {
                 .extracting(message -> message.datasetId().orElseThrow())
                 .startsWith(platform.datasetId.toUpperCase(), platform.datasetId);
         assertThat(evidence.receiptStatuses()).hasSize(platform.received.size()).containsValue(Results.ACKNOWLEDGED);
+        // the probes with foreign identifiers differ from valid requests in these identifiers only
+        assertThat(platform.received).filteredOn(message -> message.record().testCaseId().filter(List.of("T-NEG-04", "T-NEG-08")::contains).isPresent())
+                .hasSize(4).allSatisfy(probe -> assertThat(FORMAT.validateSchema(probe.record().payload())).isEmpty());
 
         RunReport report = new RunReport(Main.meta(new RunnerConfig.Report("Simulated platform (unit test)", "1.0",
                         "Musterfracht GmbH"), Fixtures.CATALOGUE, List.of(Fixtures.DS1_CONFIG), List.of("DS1"), CONTEXT,
@@ -197,8 +198,6 @@ class ScenarioTest {
                 run(new SimulatedPlatform(SimulatedPlatform.Fault.OTHER_NOTATION_IN_RESPONSES).holding(plan), plan));
 
         assertThat(failed(results)).isEmpty();
-        assertThat(result(results, "T-DAT-06").note()).contains("attributes not in the test data set: ")
-                .contains("identificationText/@languageId");
     }
 
     @Test
@@ -402,7 +401,7 @@ class ScenarioTest {
         List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.OPERATOR_AHEAD));
 
         assertThat(result(results, "T-RUN-02").outcome()).isEqualTo(Outcome.PASSED);
-        assertThat(result(results, "T-RUN-02").note()).doesNotContain("the identifier upload arrived before the runner asked");
+        assertThat(result(results, "T-RUN-02").note()).isNull();
         assertThat(result(results, "T-RUN-03")).extracting(TestCaseResult::outcome, TestCaseResult::note)
                 .containsExactly(Outcome.PASSED, "the identifier upload arrived before the runner asked for this step");
         assertThat(result(results, "T-RUN-06").outcome()).isEqualTo(Outcome.PASSED);
@@ -561,12 +560,12 @@ class ScenarioTest {
 
     @Test
     void acknowledgementNotEchoingTheDataRequestFailsTheFollowUpStep() {
-        List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.ECHOES_OWN_FOLLOW_UP_ID));
+        List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.ECHOES_OTHER_THAN_THE_DATA_REQUEST));
 
         assertThat(details(result(results, "T-RUN-05"))).singleElement().asString()
                 .contains("the acknowledgement echoes request ID").endsWith("the request ID of the data request the follow-up refers to.");
-        // the format accepts the follow-up's own request ID for the correlation
-        assertThat(result(results, "T-ALL-03").outcome()).isEqualTo(Outcome.PASSED);
+        // a follow-up of the format carries no request ID of its own, so the echoed one is no accepted correlation either
+        assertThat(result(results, "T-ALL-03").outcome()).isEqualTo(Outcome.FAILED);
     }
 
     @Test
@@ -574,7 +573,8 @@ class ScenarioTest {
         List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.REJECTS_AFTER_DELIVERY));
 
         assertThat(details(result(results, "T-RUN-06"))).containsExactly(
-                "Data request after delivery: answered with status " + FORMAT.notFoundStatus() + " instead of success.");
+                "Data request after delivery: answered with status " + FORMAT.notFoundStatus()
+                        + " instead of success.");
     }
 
     @Test

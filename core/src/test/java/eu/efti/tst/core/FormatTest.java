@@ -3,13 +3,25 @@ package eu.efti.tst.core;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static eu.efti.tst.core.Fixtures.DATASET;
 import static eu.efti.tst.core.Fixtures.DATASET_ID;
@@ -18,8 +30,12 @@ import static eu.efti.tst.core.Fixtures.GATE;
 import static eu.efti.tst.core.Fixtures.PLATFORM;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 class FormatTest {
+
+    private static final Path XM_DIR = Path.of("..", "formats", "xm-v1.0-beta");
+    private static final Format XM = Format.load(XM_DIR);
 
     private static final Map<String, String> ALL_VALUES = Map.ofEntries(
             Map.entry("requestId", "req-1"), Map.entry("referencedRequestId", "req-0"), Map.entry("gateId", GATE),
@@ -197,6 +213,13 @@ class FormatTest {
     }
 
     @Test
+    void blankAnnotationFileMeansTheAnnotationsAreInTheXsd(@TempDir Path dir) {
+        Format format = Format.load(Fixtures.formatCopy(dir, "format.properties", properties -> properties + "\nannotation.file=\n"));
+
+        assertThat(format.subsets()).isEqualTo(FORMAT.subsets());
+    }
+
+    @Test
     void loadFailsForSubsetStatusCodesWithoutDeclaredMeaning(@TempDir Path dir) {
         Path format = Fixtures.formatCopy(dir, "format.properties", properties -> properties.replace(" C/M", ""));
 
@@ -247,5 +270,147 @@ class FormatTest {
 
         assertThatThrownBy(() -> Format.load(format)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("dataset.xsd").hasMessageContaining("xsd:any in type Shipment is not supported");
+    }
+
+    @Test
+    void validateSchemaUsesTheSchemaOfTheMessageKind(@TempDir Path dir) {
+        Format format = Format.load(Fixtures.formatCopy(dir, "format.properties", properties -> properties.replace(
+                "validation.xsd.FOLLOW_UP_ACK=xsd/messages.xsd", "validation.xsd.FOLLOW_UP_ACK=xsd/dataset.xsd")));
+
+        assertThat(format.validateSchema(Fixtures.followUpAck("req-1"))).isNotEmpty();
+        assertThat(format.validateSchema(Fixtures.dataResponse("req-1", DATASET))).isEmpty();
+        assertThat(format.validateSchema("<x:dataRequest xmlns:x='urn:other'/>")).singleElement().asString()
+                .contains("Not a message of format mini");
+    }
+
+    @Test
+    void renderGeneratesMessageIdAndTimestampUnlessGiven(@TempDir Path dir) throws IOException {
+        Path copy = Fixtures.formatCopy(dir, "templates/follow-up-ack-success.xml",
+                template -> template.replace("requestId=", "messageId=\"{{messageId}}\" again=\"{{messageId}}\" at=\"{{timestamp}}\" requestId="));
+        Format withoutPattern = Format.load(copy);
+        Files.writeString(copy.resolve("format.properties"), "\ntimestamp.pattern=yyyyMMddHHmmssZ\n", StandardOpenOption.APPEND);
+        Format format = Format.load(copy);
+        Pattern attributes = Pattern.compile("messageId=\"([^\"]+)\" again=\"([^\"]+)\" at=\"([^\"]+)\"");
+
+        Matcher first = attributes.matcher(format.render("follow-up-ack-success", Map.of("requestId", "req-1")));
+        Matcher second = attributes.matcher(format.render("follow-up-ack-success", Map.of("requestId", "req-1")));
+        String given = format.render("follow-up-ack-success", Map.of("requestId", "req-1", "messageId", "m-1", "timestamp", "t-1"));
+
+        assertThat(first.find() && second.find()).isTrue();
+        assertThat(UUID.fromString(first.group(1))).isNotEqualTo(UUID.fromString(second.group(1)));
+        assertThat(first.group(2)).isEqualTo(first.group(1));
+        assertThat(ZonedDateTime.parse(first.group(3), DateTimeFormatter.ofPattern("yyyyMMddHHmmssZ")))
+                .isCloseTo(ZonedDateTime.now(), within(1, ChronoUnit.MINUTES));
+        assertThat(given).contains("messageId=\"m-1\"", "at=\"t-1\"");
+        assertThatThrownBy(() -> withoutPattern.render("follow-up-ack-success", Map.of("requestId", "req-1")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("needs a value for timestamp");
+    }
+
+    @Test
+    void renderTruncatesTheDescriptionToTheMaximumLengthOfTheFormat(@TempDir Path dir) {
+        Format format = Format.load(Fixtures.formatCopy(dir, "format.properties", properties -> properties + "\ndescription.maxLength=3\n"));
+        Map<String, String> values = new HashMap<>(Map.of("requestId", "req-1", "status", "404"));
+
+        values.put("description", "ab\uD83D\uDE00cd");
+        assertThat(parse(format.render("data-response-error", values)).description()).contains("ab\uD83D\uDE00");
+        values.put("description", "abc");
+        assertThat(parse(format.render("data-response-error", values)).description()).contains("abc");
+        assertThat(parse(FORMAT.render("data-response-error", Map.of("requestId", "req-1", "status", "404",
+                "description", "Unknown data set"))).description()).contains("Unknown data set");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {
+            // the equipment ID is mandatory in S2, its registration country optional
+            "EQ1|PL|TE|1; S2; true",
+            "|PL||; S2; false",
+            // values with one field per value
+            "EQ1|||; S2; true",
+            // the sequence number belongs to S3, but the equipment holding it does not
+            "|||1; S3; false",
+            "EQ1|PL|TE|1; S1; false"})
+    void identifierMustBeReturnedIfAFieldOfItsValuesIsRequiredInTheSubsets(String value, String subset, boolean required) {
+        assertThat(FORMAT.mustBeReturned(IdentifierType.TRANSPORT_EQUIPMENT, List.of(value), Set.of(subset))).isEqualTo(required);
+    }
+
+    @Test
+    void identifierWithoutDataSetElementNeedNotBeReturned(@TempDir Path dir) {
+        Format format = Format.load(Fixtures.formatCopy(dir, "format.properties", properties -> properties.replace(
+                "identifier.TRANSPORT_EQUIPMENT.dataset=equipment/id,", "identifier.TRANSPORT_EQUIPMENT.dataset=,")));
+
+        assertThat(FORMAT.mustBeReturned(IdentifierType.TRANSPORT_EQUIPMENT, List.of("EQ1|||"), Set.of("S2"))).isTrue();
+        assertThat(format.mustBeReturned(IdentifierType.TRANSPORT_EQUIPMENT, List.of("EQ1|||"), Set.of("S2"))).isFalse();
+        assertThat(format.mustBeReturned(IdentifierType.TRANSPORT_EQUIPMENT, List.of("||TE|"), Set.of("S2"))).isTrue();
+        assertThat(FORMAT.mustBeReturned(IdentifierType.TRANSPORT_EQUIPMENT, List.of(), Set.of("S2"))).isFalse();
+    }
+
+    @Test
+    void identifierExpressionsOfFormatXmReadTheSameValuesFromDataSetAndUpload() {
+        String dataset = Fixtures.read(XM_DIR.resolve(Path.of("testdata", "ds1c-road-cabotage.xml")));
+        String upload = XM.render("identifier-upload", Map.of("requestId", "u-1", "datasetId", DATASET_ID,
+                "gateId", GATE, "platformId", PLATFORM, "identifiers", XM.deriveIdentifiers(dataset)));
+        Map<IdentifierType, List<String>> expected = new HashMap<>(Map.of(
+                IdentifierType.TRANSPORT_MEANS, List.of("BAB132|PL"),
+                IdentifierType.TRANSPORT_EQUIPMENT, List.of("LTC4712T|||", "PO4711T|||", "|DE||", "|PL||", "||TE|", "|||1", "|||2"),
+                IdentifierType.CARRIED_EQUIPMENT, List.of(),
+                IdentifierType.CARRIER_ACCEPTANCE_DATE, List.of("2026-09-15T06:00:00Z|205"),
+                IdentifierType.ACTUAL_DELIVERY_DATE, List.of(),
+                IdentifierType.MODE_OF_TRANSPORT, List.of("3"), IdentifierType.DANGEROUS_GOODS, List.of()));
+        String uploaded = XM.parse(Fixtures.toPlatform(upload, Instant.now())).identifiers().orElseThrow();
+
+        assertThat(XM.identifiers(dataset).values()).isEqualTo(expected);
+        // the data set has no dangerous goods code; the upload derives it from the absence of dangerous goods details
+        expected.put(IdentifierType.DANGEROUS_GOODS, List.of("2"));
+        assertThat(XM.identifiers(uploaded).values()).isEqualTo(expected);
+    }
+
+    @Test
+    void equipmentValuesOfFormatXmCountOnceSoThatAnUploadListingARepeatedValueOnceAgrees() {
+        // both trailers of the cabotage data set have the same category
+        String dataset = Fixtures.read(XM_DIR.resolve(Path.of("testdata", "ds1c-road-cabotage.xml")));
+        String category = "<ram:TransportEquipmentCategoryParameterCode>TE</ram:TransportEquipmentCategoryParameterCode>";
+        String identifiers = XM.deriveIdentifiers(dataset);
+        String listedOnce = identifiers.replace(category + category, category);
+        List<String> returned = XM.identifiers(dataset).get(IdentifierType.TRANSPORT_EQUIPMENT);
+
+        assertThat(listedOnce).isNotEqualTo(identifiers);
+        assertThat(XM.identifiers(listedOnce).get(IdentifierType.TRANSPORT_EQUIPMENT)).isEqualTo(returned);
+        assertThat(IdentifierSet.agreeOnReturnedFields(XM.identifiers(identifiers).get(IdentifierType.TRANSPORT_EQUIPMENT), returned))
+                .isTrue();
+        assertThat(IdentifierSet.agreeOnReturnedFields(XM.identifiers(listedOnce).get(IdentifierType.TRANSPORT_EQUIPMENT), returned))
+                .isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"UtilizedLogisticsTransportEquipment", "CarriedAssociatedTransportEquipment"})
+    void dangerousGoodsDetailsOfTransportEquipmentMakeTheDangerousGoodsCodeOfFormatXmYes(String equipment) {
+        String dataset = Fixtures.read(XM_DIR.resolve(Path.of("testdata", "ds1-road.xml")));
+        String withDangerousGoods = dataset.replace("</ram:" + equipment + ">",
+                "<ram:LoadedTransportDangerousGoods/></ram:" + equipment + ">");
+
+        assertThat(XM.identifiers(XM.deriveIdentifiers(dataset)).get(IdentifierType.DANGEROUS_GOODS)).containsExactly("2");
+        assertThat(XM.identifiers(XM.deriveIdentifiers(withDangerousGoods)).get(IdentifierType.DANGEROUS_GOODS)).containsExactly("1");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"P, '', true", "T, '', true", "U, '', true", "E, '', false", "E, Not found, true"})
+    void onlyTheErrorStatusOfFormatXmRequiresAnErrorDescription(String status, String description, boolean passes) {
+        String response = XM.render("data-response-error", Map.of("requestId", "req-1", "status", "404", "description", description))
+                .replace("<ram:StatusCode>E</ram:StatusCode>", "<ram:StatusCode>" + status + "</ram:StatusCode>");
+        String withoutBlankNote = description.isEmpty()
+                ? Pattern.compile("<ram:IncludedNote>.*</ram:IncludedNote>", Pattern.DOTALL).matcher(response).replaceAll("")
+                : response;
+
+        assertThat(XM.validateSchema(withoutBlankNote)).isEmpty();
+        assertThat(XM.validateRules(withoutBlankNote).isEmpty()).isEqualTo(passes);
+    }
+
+    @Test
+    void loadFailsForIdentifierElementsTheDataSetSchemaDoesNotDeclare(@TempDir Path dir) {
+        Path format = Fixtures.formatCopy(dir, "format.properties",
+                properties -> properties.replace("identifier.MODE_OF_TRANSPORT.dataset=mode", "identifier.MODE_OF_TRANSPORT.dataset=modus"));
+
+        assertThatThrownBy(() -> Format.load(format)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("identifier.MODE_OF_TRANSPORT.dataset names modus");
     }
 }

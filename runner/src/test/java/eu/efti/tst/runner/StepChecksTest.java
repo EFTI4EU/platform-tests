@@ -153,50 +153,50 @@ class StepChecksTest {
     }
 
     @Test
-    void uploadWithoutModeOfTransportAndDangerousGoodsIndicatorIsRejectedAndFailsTheCompositionOfTheIdentifierSet() {
+    void uploadWithoutModeOfTransportAndDangerousGoodsCodeIsRejectedAndFailsTheCompositionOfTheIdentifierSet() {
         String withoutMovement = Fixtures.identifierUpload(DATASET_ID,
-                DS1.replaceAll("(?s)<mainCarriageTransportMovement>.*</mainCarriageTransportMovement>", ""));
+                DS1.replaceAll("(?s)<ram:MainCarriageLogisticsTransportMovement>.*</ram:MainCarriageLogisticsTransportMovement>", ""))
+                .replaceAll("(?s)<ram:DangerousGoodsIndicationCodeParameterScope>.*</ram:DangerousGoodsIndicationCodeParameterScope>", "");
 
         assertThat(StepChecks.gateValidation(FORMAT, withoutMovement)).containsExactlyInAnyOrder(
                 "The identifier upload does not contain the mode of transport.",
-                "The identifier upload does not contain the dangerous goods indicator.");
+                "The identifier upload does not contain the dangerous goods code.");
         assertThat(Fixtures.exchange(history, fromPlatform(withoutMovement, T0.plusSeconds(1))).findings())
                 .extracting(Finding::testCaseId).containsExactly("T-DAT-03", "T-DAT-03");
     }
 
     @ParameterizedTest
-    @CsvSource({"102, 20260915", "102, 20240229", "102, ' 20260915 '", "203, 202609150800", "203, 202609152359",
-            "205, 202609150800+0200", "205, 202609150800-0500", "205, 202609150800+0000"})
+    @CsvSource({"102, 20260915", "102, 20240229", "102, ' 20260915 '", "205, 202609150800+0200", "205, 202609150800-0500",
+            "205, 202609150800+0000"})
     void dateValuesMatchingTheirFormatCodePass(String formatId, String value) {
-        assertThat(StepChecks.gateValidation(FORMAT, responseWithUnloadingDate(formatId, value))).isEmpty();
+        assertThat(StepChecks.gateValidation(FORMAT, responseWithCarrierAcceptanceDate(formatId, value))).isEmpty();
     }
 
     @ParameterizedTest
     @CsvSource({"102, 00000000", "102, 99999999", "102, --------", "102, 20261301", "102, 20260931", "102, 20250229",
-            "102, 2026-09-15", "102, 202609150800", "203, 20260915", "203, 202609152500", "203, 202609150860",
-            "203, 202609150800+0200", "205, 202609150800", "205, 202609150800+1500", "205, 202609150800+0260",
+            "102, 2026-09-15", "102, 202609150800", "205, 202609150800", "205, 202609150800+1500", "205, 202609150800+0260",
             "205, 20260915+0200", "205, 202609150800+02", "205, 000000000000+0000"})
     void dateValuesNotMatchingTheirFormatCodeAreRejected(String formatId, String value) {
-        assertThat(StepChecks.gateValidation(FORMAT, responseWithUnloadingDate(formatId, value)))
-                .singleElement().asString().contains("scheduledOccurrenceDateTime", "'" + value + "'", "format code " + formatId);
+        assertThat(StepChecks.gateValidation(FORMAT, responseWithCarrierAcceptanceDate(formatId, value)))
+                .singleElement().asString().contains("CarrierAcceptanceDateTime", "'" + value + "'", "format code " + formatId);
     }
 
     @Test
-    void identifierDatesRejectFormat203ButNotTheOtherFormats() {
-        String carrierDate = "<carrierAcceptanceDateTime formatId=\"205\">202609150800+0200";
-        String deliveryDate = "(<actualOccurrenceDateTime formatId=\")205(\">)[^<]+";
+    void identifierDatesRejectFormatsTheUploadDoesNotAllow() {
+        String carrierDate = "(<ram:CarrierAcceptanceDateTime>\\s*<udt:DateTimeString format=\")205(\">)[^<]+";
+        String deliveryDate = "(<ram:ActualOccurrenceDateTime>\\s*<udt:DateTimeString format=\")102(\">)[^<]+";
         String delivered = Fixtures.delivered(DS1);
 
         assertThat(StepChecks.gateValidation(FORMAT, Fixtures.identifierUpload(DATASET_ID,
-                DS1.replace(carrierDate, "<carrierAcceptanceDateTime formatId=\"203\">202609150800"))))
-                .singleElement().asString().contains("203 is not allowed on carrierAcceptanceDateTime");
+                DS1.replaceFirst(carrierDate, "$1203$2202609150800")))).isNotEmpty()
+                .allSatisfy(error -> assertThat(error).contains("'203'"))
+                .anySatisfy(error -> assertThat(error).contains("attribute 'format' on element 'udt:DateTimeString'"));
         assertThat(StepChecks.gateValidation(FORMAT, Fixtures.identifierUpload(DATASET_ID,
-                delivered.replaceFirst(deliveryDate, "$1203$2202609150800"))))
-                .singleElement().asString().contains("203 is not allowed on actualOccurrenceDateTime");
+                delivered.replaceFirst(deliveryDate, "$1205$2202609161400+0200")))).isNotEmpty()
+                .allSatisfy(error -> assertThat(error).contains("'205'"))
+                .anySatisfy(error -> assertThat(error).contains("attribute 'format' on element 'udt:DateTimeString'"));
         assertThat(StepChecks.gateValidation(FORMAT, Fixtures.identifierUpload(DATASET_ID,
-                DS1.replace(carrierDate, "<carrierAcceptanceDateTime formatId=\"102\">20260915")))).isEmpty();
-        assertThat(StepChecks.gateValidation(FORMAT, Fixtures.identifierUpload(DATASET_ID,
-                delivered.replaceFirst(deliveryDate, "$1102$220260915")))).isEmpty();
+                DS1.replaceFirst(carrierDate, "$1102$220260915")))).isEmpty();
         assertThat(StepChecks.gateValidation(FORMAT, Fixtures.identifierUpload(DATASET_ID, delivered))).isEmpty();
     }
 
@@ -217,23 +217,25 @@ class StepChecksTest {
 
     @Test
     void equipmentSequenceNumbersCompareByValue() {
+        // the first sequence number of the data set is that of the transport equipment
+        String sequenceNumber = "<ram:SequenceNumeric>1</ram:SequenceNumeric>";
         List<String> values = FORMAT.identifiers(DS1).get(IdentifierType.TRANSPORT_EQUIPMENT);
 
-        assertThat(values).singleElement().asString().endsWith("|1");
-        assertThat(FORMAT.identifiers(DS1.replace(">1</sequenceNumber>", ">01</sequenceNumber>")).get(IdentifierType.TRANSPORT_EQUIPMENT))
-                .isEqualTo(values);
-        assertThat(FORMAT.identifiers(DS1.replace("<sequenceNumber>1</sequenceNumber>", "")).get(IdentifierType.TRANSPORT_EQUIPMENT))
-                .singleElement().asString().endsWith("|");
+        assertThat(values).contains("|||1");
+        assertThat(FORMAT.identifiers(DS1.replaceFirst(sequenceNumber, "<ram:SequenceNumeric>01</ram:SequenceNumeric>"))
+                .get(IdentifierType.TRANSPORT_EQUIPMENT)).isEqualTo(values);
+        assertThat(FORMAT.identifiers(DS1.replaceFirst(sequenceNumber, "")).get(IdentifierType.TRANSPORT_EQUIPMENT))
+                .isEqualTo(values.stream().filter(value -> !value.equals("|||1")).toList());
     }
 
     private static List<String> carrierAcceptanceDate(String formatId, String value) {
-        return FORMAT.identifiers(DS1.replaceFirst("<carrierAcceptanceDateTime formatId=\"205\">[^<]+",
-                "<carrierAcceptanceDateTime formatId=\"" + formatId + "\">" + value)).get(IdentifierType.CARRIER_ACCEPTANCE_DATE);
+        return FORMAT.identifiers(DS1.replaceFirst("(<ram:CarrierAcceptanceDateTime>\\s*<udt:DateTimeString format=\")205(\">)[^<]+",
+                "$1" + formatId + "$2" + value)).get(IdentifierType.CARRIER_ACCEPTANCE_DATE);
     }
 
-    private static String responseWithUnloadingDate(String formatId, String value) {
-        String dataset = DS1.replaceFirst("<scheduledOccurrenceDateTime formatId=\"102\">[^<]+",
-                "<scheduledOccurrenceDateTime formatId=\"" + formatId + "\">" + value);
+    private static String responseWithCarrierAcceptanceDate(String formatId, String value) {
+        String dataset = DS1.replaceFirst("(<ram:CarrierAcceptanceDateTime>\\s*<udt:DateTimeString format=\")205(\">)[^<]+",
+                "$1" + formatId + "$2" + value);
         return FORMAT.render("data-response-success", Map.of("requestId", "req-1", "dataset", dataset));
     }
 
@@ -255,14 +257,29 @@ class StepChecksTest {
     }
 
     @Test
-    void registrationFailsIfTheValuesOfTwoTrailersAreMixedUp() {
+    void registrationComparesTheFieldsOfTwoTrailersOneByOne() {
         DatasetPlan cabotage = Fixtures.plan("DS1C");
         String swappedIds = cabotage.expectedDataset().replace("PO4711T", "#").replace("LTC4712T", "PO4711T").replace("#", "LTC4712T");
+        String otherId = cabotage.expectedDataset().replace("PO4711T", "PO4799T");
 
         assertThat(registration(upload(DATASET_ID, cabotage.expectedDataset()), cabotage.identifiersCorrected(), Set.of())).isEmpty();
-        assertThat(details(registration(upload(DATASET_ID, swappedIds), cabotage.identifiersCorrected(), Set.of())))
-                .containsExactly("Identifier TRANSPORT_EQUIPMENT: expected [LTC4712T|DE|TE|2, PO4711T|PL|TE|1]"
-                        + " but found [LTC4712T|PL|TE|1, PO4711T|DE|TE|2].");
+        // the upload lists each field separately, so which ID belongs to which registration country is unknown
+        assertThat(registration(upload(DATASET_ID, swappedIds), cabotage.identifiersCorrected(), Set.of())).isEmpty();
+        assertThat(details(registration(upload(DATASET_ID, otherId), cabotage.identifiersCorrected(), Set.of())))
+                .containsExactly("Identifier TRANSPORT_EQUIPMENT: expected [LTC4712T|||, PO4711T|||, |DE||, |PL||, ||TE|, |||1, |||2]"
+                        + " but found [LTC4712T|||, PO4799T|||, |DE||, |PL||, ||TE|, |||1, |||2].");
+    }
+
+    @Test
+    void registrationAcceptsACategoryOfTwoTrailersListedOnce() {
+        DatasetPlan cabotage = Fixtures.plan("DS1C");
+        String category = "<ram:TransportEquipmentCategoryParameterCode>TE</ram:TransportEquipmentCategoryParameterCode>";
+        String upload = Fixtures.identifierUpload(DATASET_ID, cabotage.expectedDataset());
+        String listedOnce = upload.replace(category + category, category);
+
+        assertThat(listedOnce).isNotEqualTo(upload);
+        assertThat(registration(Fixtures.exchange(history, fromPlatform(listedOnce, T0.plusSeconds(1))).message(),
+                cabotage.identifiersCorrected(), Set.of())).isEmpty();
     }
 
     @Test
@@ -289,7 +306,7 @@ class StepChecksTest {
     void partialIdentifierSetFailsTheStep() {
         // the data set restricted to one subset holds fewer identifiers
         String partial = FORMAT.filterBySubsets(DS1_CORRECTED, List.of(DS1_PLAN.subsets().getFirst()));
-        IdentifierSet partialValues = FORMAT.identifiers(partial);
+        IdentifierSet partialValues = FORMAT.identifiers(FORMAT.deriveIdentifiers(partial));
         List<IdentifierType> lacking = Arrays.stream(IdentifierType.values())
                 .filter(type -> partialValues.get(type).isEmpty() && !CORRECTED.get(type).isEmpty())
                 .toList();
@@ -420,9 +437,12 @@ class StepChecksTest {
     @Test
     void uilCheckIsNotedAsSkippedIfTheUploadCarriesNoUil() {
         ParsedMessage upload = upload(DATASET_ID, DS1);
+        ParsedMessage withoutUil = new ParsedMessage(upload.record(), upload.kind(), upload.malformation(), upload.requestId(),
+                upload.referencedRequestId(), Optional.empty(), Optional.empty(), upload.datasetId(), upload.status(),
+                upload.success(), upload.description(), upload.message(), upload.subsetIds(), upload.dataset(), upload.identifiers());
 
-        assertThat(StepChecks.uncheckedUil(upload, FORMAT)).hasValueSatisfying(note -> assertThat(note).contains(FORMAT.version()));
-        assertThat(StepChecks.uncheckedUil(Fixtures.withUil(upload, "g", "p"), FORMAT)).isEmpty();
+        assertThat(StepChecks.uncheckedUil(withoutUil, FORMAT)).hasValueSatisfying(note -> assertThat(note).contains(FORMAT.version()));
+        assertThat(StepChecks.uncheckedUil(upload, FORMAT)).isEmpty();
     }
 
     @Test

@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 final class Scenario {
 
     static final String FOREIGN_GATE_ID = "TEST-FOREIGN-GATE";
-    static final String FOREIGN_PLATFORM_ID = "TEST-FOREIGN-PLATFORM";
+    static final String FOREIGN_PLATFORM_ID = "TEST-FOREIGN-PLAT";
     private static final int OPERATOR_STEPS = 4;
     private static final String OPERATOR_GUIDE = "testdata/README.md";
 
@@ -298,8 +298,7 @@ final class Scenario {
             List<Finding> failures = new ArrayList<>(StepChecks.verify(TestCaseIds.RUN_05, label, Expectation.SUCCESS, request,
                     ack.stream().toList(), Optional.empty()));
             failures.addAll(StepChecks.echoesDataRequest(TestCaseIds.RUN_05, label, lodgedRequestId, ack));
-            return record(TestCaseIds.RUN_05, failures, List.of("(a) sent without attachment and (b) not applicable: message "
-                    + "format " + engine.format().version() + " provides no attachments"));
+            return record(TestCaseIds.RUN_05, failures, List.of());
         }
 
         boolean deliver() {

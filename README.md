@@ -26,8 +26,14 @@ New here and just want to run it? Go to **[GETTING_STARTED.md](GETTING_STARTED.m
 > **Not official test cases.** The executed test cases are placeholders until eFTI4LIVE TG 2.5 has prepared refined test cases and/or the EU Commission has released the official technical conformance test (TCT) specification.
 
 > [!NOTE]
-> The tests are based on the message format of the eFTI reference
-implementation (`formats/ri-v0.5`), they do not yet implement the new official eFTI XML schema (see [known limitations](#known-limitations)).
+> The tests are based on the official eFTI XML schema V1.0.0 beta (`formats/xm-v1.0-beta`, see
+> [known limitations](#known-limitations)). The message format of the eFTI reference implementation
+> (`formats/ri-v0.5`) is available as an alternative. Runner and platform must use the same format, so point all of
+> these to its folder: `formatDir` in the runner configuration of each platform (`deploy/platforms/<partyId>/tst.yml`;
+> `onboard` copies it from the pseudo platform's), `PLATFORM_FORMAT_DIR` of the pseudo platform in the Docker stack
+> (set in `pseudo-platform/Dockerfile`, overridden by an `environment:` entry of `pseudo-platform` in
+> `deploy/docker-compose.yml`), and `platform.format-dir` in `pseudo-platform/src/main/resources/application.yml` for
+> a local run.
 
 ## How it works
 
@@ -89,7 +95,7 @@ Which test cases and checklist items address which requirements of the draft del
 | Path | What it is |
 |---|---|
 | `core/` | Java library with the conformance checks, the format loader and the report (model, JSON, HTML). No Spring, no Domibus. This is what a gate can embed for monitoring. |
-| `formats/ri-v0.5/` | Everything specific to one message format, in language-neutral files (see below). |
+| `formats/xm-v1.0-beta/`, `formats/ri-v0.5/` | Everything specific to one message format, in language-neutral files (see below). |
 | `domibus-client/` | Small client for the Domibus WS plugin (web service interface for submitting and fetching messages) in pull mode (submit, fetch pending, mark downloaded, AS4 receipt status); at-least-once, no message is lost if a client crashes during a test run. |
 | `runner/` | The test runner CLI: scenario, fault injection, operator prompts, result evaluation. |
 | `pseudo-platform/` | A minimal platform with a web UI, to try the runner without a real platform and to demonstrate failures (fault toggles). |
@@ -99,23 +105,25 @@ Which test cases and checklist items address which requirements of the draft del
 
 ## Message formats are kept at the edges
 
-The message format will change once the official eFTI XML schema is ready to replace the reference implementation's
-schema. The Java code is therefore kept as independent as possible from the specific format and never names XML elements directly. Everything format-specific is contained in
+The message format will change, as the official eFTI XML schema is still a beta version. The Java code is therefore kept as independent as possible from the specific format and never names XML elements directly. Everything format-specific is contained in
 `formats/<version>/`:
 
 | File | Purpose |
 |---|---|
-| `xsd/` | The message and data set schemas (checked in T-DAT-01; the subset annotations drive subset filtering). |
+| `xsd/` | The message schemas, one per message kind, and the data set schema (checked in T-DAT-01; its subset annotations drive subset filtering). |
+| `subsets.xml` | The subset membership of every data element, for a format whose XSD has no subset annotations. |
+| `identifiers.xsl` | Derives the identifiers an identifier upload carries from a data set. |
 | `format.properties` | Root element per message kind, XPaths for all fields, status code meanings, identifier definitions, fields ignored in the round trip, the code of road transport, what a test case cannot evaluate in the format (shown as a note in the report). |
 | `schematron/messages.sch` | Rules on single messages, each tagged with its test case ID (e.g. status logic, mode of transport present). |
 | `templates/*.xml` | All messages the runner and the pseudo-platform send, incl. the fault-injection variants. |
 | `testdata/*.xml` | The full test data sets with all values in this format (for platforms that support direct imports of XML files). |
 | `platform/` | Format-specific helpers of the pseudo-platform only. |
 
-Ideally, to support a new XML format version it should therefore be enough to add a sibling folder next to `formats/ri-v0.5` and point the configuration to it. Code
+Ideally, to support a new XML format version it should therefore be enough to add a sibling folder next to the
+existing ones and point the configuration to it. Code
 changes are only needed if the new format brings new concepts (e.g. attachments in follow-ups) or XSD constructs
-the subset model does not support yet (e.g. `xsd:choice`; loading such a format fails instead of building a wrong
-model). `FormatContractTest` checks every format folder automatically (templates, test data, identifier
+the subset model does not support yet (e.g. element references or groups; loading such a format fails instead of
+building a wrong model). `FormatContractTest` checks every format folder automatically (templates, test data, identifier
 definitions, and that the markdown in `testdata/` holds every value of the XML test data that the platform does not
 set itself); the check logic itself is tested against a small synthetic format (`core/src/test/resources/formats/mini/`),
 so these tests are independent of the real message format.
@@ -132,7 +140,7 @@ These checks are in the `core` module, a plain Java library without Spring or Do
 **1. Once per connected platform**, set up what the checks need to know:
 
 ```java
-Format format = Format.load(Path.of("formats/ri-v0.5"));   // the message format the platform uses
+Format format = Format.load(Path.of("formats/xm-v1.0-beta"));   // the message format the platform uses
 MessageHistory history = new MessageHistory(format);
 ConformanceContext context = new ConformanceContext(gateId, platformId,
         ConformanceContext.LEGAL_RESPONSE_TIMEOUT, ConformanceContext.Mode.MONITORING);
@@ -186,27 +194,42 @@ XPaths).
 
 ## Known limitations
 
-- **Gaps in the current XML format (`ri-v0.5`);** the report states those of T-DAT-01, T-DAT-02, T-DAT-03,
-  T-ALL-03, T-NEG-04, and T-NEG-08 as a note on the test case, since their PASSED currently covers less than their description:
-  - The platform's messages carry neither the gate and platform identifier nor a timestamp, and its responses no data set ID, so T-DAT-02 checks only the status logic.
-  - For the same reason a success response cannot carry the foreign gate or platform identifier of a request, so
-    T-NEG-04 and T-NEG-08 only check that the platform answers.
-  - Messages have no message instance ID (eFTI1), so T-ALL-03 checks the uniqueness of the AS4 message IDs and of the request IDs of identifier uploads instead.
-  - Identifier uploads cannot carry some fields the registry of identifiers requires according to the technical
-    guidance (type code of the transport means, category of the carried equipment, countries of acceptance and
-    delivery). T-DAT-03 only requires the mode of transport and the dangerous goods indicator in every upload.
-  - Follow-up communication messages have no attachments, so T-RUN-05(b) is not applicable.
+- **The official eFTI XML schema is a beta version** and will change, e.g. its code lists are not settled yet.
+- **Gaps in the message format (`xm-v1.0-beta`);** the report states those of T-DAT-01, T-DAT-02, T-DAT-03,
+  T-DAT-05, T-ALL-03, T-RUN-05, and T-NEG-05 as a note on the test case, since their PASSED covers less than their
+  description:
+  - The message timestamp is not checked; the gate identifier, platform identifier, and data set ID in responses only
+    where a response carries them (they are optional there) (T-DAT-02).
+  - The identifier upload holds one separate list per field of the transport equipment (ID, registration country,
+    category, sequence number) instead of one entry per piece of equipment: for two trailers uploaded as IDs `[A, B]`
+    and registration countries `[DE, PL]`, which country belongs to which trailer is not recorded, so a platform that
+    mixes them up sends a valid upload. T-DAT-03 therefore checks these fields one by one, and T-DAT-05 compares each
+    field as a set of values, not per piece of equipment.
+  - Of the fields the registry of identifiers requires according to the technical guidance, T-DAT-03 only requires
+    the mode of transport and the dangerous goods code in every upload.
+  - The data set has no dangerous goods indicator, so T-DAT-05 does not compare the uploaded dangerous goods code
+    with the data response.
+  - The actual delivery date is a date without time of day, so the delivery date registered at the gate and returned
+    in the data set does not carry the time of the consignee signature.
+  - Transport means and mode of transport are read from the first main carriage of a data set only.
+  - Of the identifiers the schema declares as UUIDs, only the data set ID is checked for the UUID format; the message
+    instance ID and the request ID of an identifier upload are not.
+  - The report shows the error code of an error response (e.g. 400, 404) as its status.
+  - The uniqueness of the message instance ID is not checked yet; T-ALL-03 checks that of the AS4 message IDs and of
+    the request IDs of identifier uploads instead.
+  - The test runner does not send attachments yet, so the follow-up of T-RUN-05 (a) has no attachment and (b) is not
+    run.
   - Follow-up messages are only acknowledged by the platform; in the future they should also be answered with a
     response similar to the eFTI data response.
-  - Field lengths and code lists are only checked as far as the XSD enforces them (T-DAT-01), e.g. a transport
-    document type code of `999` is accepted. Allowed date format codes per element are not checked either, except
-    that format 203 is rejected on the carrier acceptance and actual delivery dates. Test runs catch deviating
-    values through the round trip (T-DAT-06) where it compares them; production monitoring does not.
-- **The new official eFTI XML schemas (FTI004..FTI030) are not implemented yet** as they are still a beta version with open issues, e.g. the identifier upload
-  (FTI004) holds one separate list per field instead of one entry per transport equipment: for two trailers uploaded
-  as IDs `[A, B]` and registration countries `[DE, PL]`, which country belongs to which trailer is not recorded, so a
-  platform that mixes them up sends a valid upload. Their code lists are not settled yet either. **The test suite will
-  switch to the new format version once the reference implementation of the eFTI Gate does too, so that both stay in sync.**
+  - Subset IDs are a code list in the schema, so the unknown subset ID of T-NEG-05 makes the request schema-invalid
+    and the test case overlaps with the one for schema-invalid requests (T-NEG-02).
+  - Field lengths and code lists are only checked as far as the schema enforces them (T-DAT-01). Test runs catch
+    deviating values through the round trip (T-DAT-06) where it compares them; production monitoring does not.
+  - The schema has no subset annotations: `subsets.xml` holds the subset membership of the data elements according
+    to Del. Reg. (EU) 2024/2024 (taken from the annotations of `ri-v0.5`), under the subset IDs of the schema's code
+    list, which calls `LT05` what the regulation calls `LT06`.
+- **The alternative format `ri-v0.5`** has gaps of its own; they are listed in its `format.properties` and shown as
+  notes in the report of a run with it.
 - **Conditional data elements are not checked directly:** the Delegated Regulation (EU) 2024/2024 states their
   conditions only as free text, so no schema can encode them. Test runs cover them through the round trip with the
   known data set (T-DAT-06); production monitoring has no expected data, so there they cannot be checked.

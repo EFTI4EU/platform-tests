@@ -135,6 +135,19 @@ class GateEngineTest {
     }
 
     @Test
+    void uploadWithoutRequestIdIsAnsweredUnderANewRequestId() {
+        transport.add(fromPlatform(Fixtures.identifierUpload(DATASET_ID, DS1)
+                .replaceFirst("(?s)<ram:RequestedSpecifiedQuery>.*?</ram:RequestedSpecifiedQuery>", ""), T0));
+
+        engine.poll();
+
+        assertThat(uploadStatuses()).singleElement().satisfies(status -> {
+            assertThat(status.requestId()).isPresent();
+            assertThat(FORMAT.validateSchema(status.record().payload())).isEmpty();
+        });
+    }
+
+    @Test
     void findingsAreAttributedToTheCurrentDataSet() {
         engine.attributeTo("DS1");
         transport.add(fromPlatform("<notAMessage/>", T0));

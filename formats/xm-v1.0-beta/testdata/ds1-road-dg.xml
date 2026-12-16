@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DS1-DG: DS1 with dangerous goods on board (UN 1263 paint in steel drums, ADR).
+  Subsets EU01, EU02, EU05a. Mode of transport: road (3). All data are fictitious.
+-->
+<SpecifiedSupplyChainConsignment xmlns="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ram:CarrierAcceptanceDateTime>
+    <udt:DateTimeString format="205">202609150800+0200</udt:DateTimeString>
+  </ram:CarrierAcceptanceDateTime>
+  <ram:GrossWeightMeasure unitCode="KGM">12500</ram:GrossWeightMeasure>
+  <ram:ConsignorTradeParty>
+    <ram:Name>TST Synthetic Consignor &amp; Söhne OHG</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>04109</ram:PostcodeCode>
+      <ram:PostOfficeBox>PF 1007</ram:PostOfficeBox>
+      <ram:StreetName>TST Synthetic Logistikpark Südring</ram:StreetName>
+      <ram:CityName>Leipzig</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Sachsen</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>7</ram:BuildingNumber>
+      <ram:DepartmentName>TST Synthetic Shipping Department 1</ram:DepartmentName>
+      <ram:AdditionalStreetName>Gate 3</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:ConsignorTradeParty>
+  <ram:ConsigneeTradeParty>
+    <ram:Name>TST Synthetic Consignee Logistica</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>37135</ram:PostcodeCode>
+      <ram:StreetName>Via Sintetica</ram:StreetName>
+      <ram:CityName>Verona</ram:CityName>
+      <ram:CountryID>IT</ram:CountryID>
+      <ram:BuildingNumber>42</ram:BuildingNumber>
+    </ram:PostalTradeAddress>
+  </ram:ConsigneeTradeParty>
+  <ram:CarrierAcceptanceLogisticsLocation>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>04109</ram:PostcodeCode>
+      <ram:StreetName>TST Synthetic Logistikpark Südring</ram:StreetName>
+      <ram:CityName>Leipzig</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Sachsen</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>7</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Gate 3</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:CarrierAcceptanceLogisticsLocation>
+  <ram:ConsigneeReceiptLogisticsLocation>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>37135</ram:PostcodeCode>
+      <ram:StreetName>Via Sintetica</ram:StreetName>
+      <ram:CityName>Verona</ram:CityName>
+      <ram:CountryID>IT</ram:CountryID>
+      <ram:CountrySubDivisionName>Veneto</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>42</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Rampa 5</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:ConsigneeReceiptLogisticsLocation>
+  <ram:TransportContractReferencedDocument>
+    <ram:TypeCode>730</ram:TypeCode>
+  </ram:TransportContractReferencedDocument>
+  <ram:IncludedSupplyChainConsignmentItem>
+    <ram:ApplicableTransportDangerousGoods>
+      <ram:UNDGIdentificationCode>1263</ram:UNDGIdentificationCode>
+      <ram:PackagingDangerLevelCode>II</ram:PackagingDangerLevelCode>
+      <ram:GrossWeightMeasure unitCode="KGM">420</ram:GrossWeightMeasure>
+      <ram:TunnelRestrictionCode>D/E</ram:TunnelRestrictionCode>
+      <ram:SpecifiedLogisticsPackage>
+        <ram:ItemQuantity>12</ram:ItemQuantity>
+        <ram:Type languageID="en">Steel drum</ram:Type>
+        <ram:PhysicalLogisticsShippingMarks>
+          <ram:Marking languageID="en">3</ram:Marking>
+        </ram:PhysicalLogisticsShippingMarks>
+      </ram:SpecifiedLogisticsPackage>
+    </ram:ApplicableTransportDangerousGoods>
+  </ram:IncludedSupplyChainConsignmentItem>
+  <ram:UtilizedLogisticsTransportEquipment>
+    <ram:ID schemeAgencyID="502">LTC4711T</ram:ID>
+    <ram:CategoryCode>SM</ram:CategoryCode>
+    <ram:SequenceNumeric>1</ram:SequenceNumeric>
+    <ram:CarriedAssociatedTransportEquipment>
+      <ram:ID schemeAgencyID="502">TSTA4711230</ram:ID>
+      <ram:CategoryCode>SW</ram:CategoryCode>
+      <ram:SequenceNumeric>1</ram:SequenceNumeric>
+    </ram:CarriedAssociatedTransportEquipment>
+    <ram:RegistrationTradeCountry>
+      <ram:ID>DE</ram:ID>
+    </ram:RegistrationTradeCountry>
+  </ram:UtilizedLogisticsTransportEquipment>
+  <ram:MainCarriageLogisticsTransportMovement>
+    <ram:ModeCode>3</ram:ModeCode>
+    <ram:SequenceNumeric>1</ram:SequenceNumeric>
+    <ram:UnloadingTransportEvent>
+      <ram:ScheduledOccurrenceDateTime>
+        <udt:DateTimeString format="102">20260915</udt:DateTimeString>
+      </ram:ScheduledOccurrenceDateTime>
+      <ram:OccurrenceLogisticsLocation>
+        <ram:Name>TST Synthetic KV-Terminal Leipzig</ram:Name>
+      </ram:OccurrenceLogisticsLocation>
+      <ram:CertifyingTradeParty>
+        <ram:Name>TST Synthetic Rail Authority Leipzig</ram:Name>
+        <ram:RoleCode>T1</ram:RoleCode>
+        <ram:ConfirmedDocumentAuthentication>
+          <ram:StatementCode>1</ram:StatementCode>
+        </ram:ConfirmedDocumentAuthentication>
+      </ram:CertifyingTradeParty>
+    </ram:UnloadingTransportEvent>
+    <ram:UsedLogisticsTransportMeans>
+      <ram:ID schemeAgencyID="ZZZ">BAB132</ram:ID>
+      <ram:RegistrationTradeCountry>
+        <ram:ID>DE</ram:ID>
+      </ram:RegistrationTradeCountry>
+    </ram:UsedLogisticsTransportMeans>
+  </ram:MainCarriageLogisticsTransportMovement>
+</SpecifiedSupplyChainConsignment>

@@ -4,7 +4,7 @@
 # tst.sh onboard derives the configuration of an onboarded platform from this file by replacing the
 # platform-specific values (platform:, report:, outputDir).
 
-formatDir: /app/formats/ri-v0.5
+formatDir: /app/formats/xm-v1.0-beta
 outputDir: /reports/pseudoplatform
 
 # WS plugin of the gate's Domibus domain

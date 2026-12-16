@@ -6,6 +6,10 @@ listed below, which keep their own license.
 Third-party files in this repository
 ------------------------------------
 
+formats/xm-v1.0-beta/xsd/
+  Unchanged copies of the eFTI XML schema V1.0.0 beta of the European Commission, which corresponds to Delegated
+  Regulation (EU) 2024/2024.
+
 formats/ri-v0.5/xsd/
   Unchanged copies of the XML schemas of the eFTI4EU reference implementation
   (https://github.com/EFTI4EU/reference-implementation), licensed under the Apache License, Version 2.0.

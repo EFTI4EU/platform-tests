@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DS1C: synthetic road consignment with a cabotage operation (Polish carrier, domestic carriage within Germany).
+  Subsets EU01, EU03. Mode of transport: road (3). No dangerous goods. Two trailers registered in different
+  countries. All data are fictitious.
+-->
+<SpecifiedSupplyChainConsignment xmlns="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ram:CarrierAcceptanceDateTime>
+    <udt:DateTimeString format="205">202609150800+0200</udt:DateTimeString>
+  </ram:CarrierAcceptanceDateTime>
+  <ram:GrossWeightMeasure unitCode="KGM">12500</ram:GrossWeightMeasure>
+  <ram:ConsignorTradeParty>
+    <ram:Name>TST Synthetic Consignor &amp; Söhne OHG</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>04109</ram:PostcodeCode>
+      <ram:PostOfficeBox>PF 1007</ram:PostOfficeBox>
+      <ram:StreetName>Musterstrasse</ram:StreetName>
+      <ram:CityName>Leipzig</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Sachsen</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>7</ram:BuildingNumber>
+      <ram:DepartmentName>Shipping department</ram:DepartmentName>
+      <ram:AdditionalStreetName>Gate 3</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+    <ram:ConfirmedDocumentAuthentication>
+      <ram:StatementCode>1</ram:StatementCode>
+    </ram:ConfirmedDocumentAuthentication>
+  </ram:ConsignorTradeParty>
+  <ram:ConsigneeTradeParty>
+    <ram:Name>TST Synthetic Consignee Handel GmbH</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>80331</ram:PostcodeCode>
+      <ram:PostOfficeBox>PF 2042</ram:PostOfficeBox>
+      <ram:StreetName>Beispielweg</ram:StreetName>
+      <ram:CityName>München</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Bayern</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>42</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Halle 2</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:ConsigneeTradeParty>
+  <ram:CarrierTradeParty>
+    <ram:Name>TST Synthetic Carrier Sp. z o.o.</ram:Name>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>61-001</ram:PostcodeCode>
+      <ram:PostOfficeBox>PO 101</ram:PostOfficeBox>
+      <ram:StreetName>ul. Testowa</ram:StreetName>
+      <ram:CityName>Poznan</ram:CityName>
+      <ram:CountryID>PL</ram:CountryID>
+      <ram:CountrySubDivisionName>Wielkopolskie</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>12</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Hala B</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:CarrierTradeParty>
+  <ram:CarrierAcceptanceLogisticsLocation>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>04109</ram:PostcodeCode>
+      <ram:StreetName>Musterstrasse</ram:StreetName>
+      <ram:CityName>Leipzig</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Sachsen</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>7</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Gate 3</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:CarrierAcceptanceLogisticsLocation>
+  <ram:ConsigneeReceiptLogisticsLocation>
+    <ram:PostalTradeAddress>
+      <ram:PostcodeCode>80331</ram:PostcodeCode>
+      <ram:StreetName>Beispielweg</ram:StreetName>
+      <ram:CityName>München</ram:CityName>
+      <ram:CountryID>DE</ram:CountryID>
+      <ram:CountrySubDivisionName>Bayern</ram:CountrySubDivisionName>
+      <ram:BuildingNumber>42</ram:BuildingNumber>
+      <ram:AdditionalStreetName>Rampe 5</ram:AdditionalStreetName>
+    </ram:PostalTradeAddress>
+  </ram:ConsigneeReceiptLogisticsLocation>
+  <ram:UtilizedLogisticsTransportEquipment>
+    <ram:ID schemeAgencyID="502">PO4711T</ram:ID>
+    <ram:CategoryCode>TE</ram:CategoryCode>
+    <ram:SequenceNumeric>1</ram:SequenceNumeric>
+    <ram:RegistrationTradeCountry>
+      <ram:ID>PL</ram:ID>
+    </ram:RegistrationTradeCountry>
+  </ram:UtilizedLogisticsTransportEquipment>
+  <ram:UtilizedLogisticsTransportEquipment>
+    <ram:ID schemeAgencyID="502">LTC4712T</ram:ID>
+    <ram:CategoryCode>TE</ram:CategoryCode>
+    <ram:SequenceNumeric>2</ram:SequenceNumeric>
+    <ram:RegistrationTradeCountry>
+      <ram:ID>DE</ram:ID>
+    </ram:RegistrationTradeCountry>
+  </ram:UtilizedLogisticsTransportEquipment>
+  <ram:MainCarriageLogisticsTransportMovement>
+    <ram:ModeCode>3</ram:ModeCode>
+    <ram:UsedLogisticsTransportMeans>
+      <ram:TypeCode>3100</ram:TypeCode>
+      <ram:ID schemeAgencyID="ZZZ">BAB132</ram:ID>
+      <ram:RegistrationTradeCountry>
+        <ram:ID>PL</ram:ID>
+      </ram:RegistrationTradeCountry>
+    </ram:UsedLogisticsTransportMeans>
+  </ram:MainCarriageLogisticsTransportMovement>
+  <ram:TransportLogisticsPackage>
+    <ram:ItemQuantity>24</ram:ItemQuantity>
+    <ram:TypeCode>PX</ram:TypeCode>
+    <ram:PhysicalLogisticsShippingMarks>
+      <ram:Marking languageID="en">TST-MARK-0024</ram:Marking>
+    </ram:PhysicalLogisticsShippingMarks>
+  </ram:TransportLogisticsPackage>
+  <ram:NatureIdentificationTransportCargo>
+    <ram:Identification languageID="en">Machine parts on 24 euro pallets: steel flanges, gaskets and ball bearings, packed in cardboard boxes, stretch-wrapped. Free-text element filled to its maximum length of 512 characters for the round-trip test, padded with digits: 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901</ram:Identification>
+  </ram:NatureIdentificationTransportCargo>
+</SpecifiedSupplyChainConsignment>

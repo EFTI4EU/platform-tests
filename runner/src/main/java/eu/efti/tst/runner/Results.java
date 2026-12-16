@@ -229,10 +229,13 @@ final class Results {
                 .toList();
     }
 
-    /** Adds what the format cannot evaluate of the test case to the note, as the outcome would otherwise claim it was checked. */
+    /**
+     * Adds what the format cannot evaluate of the test case to the note, as the outcome would otherwise claim it was
+     * checked. Results that claim no check (not applicable, or failed as not executed, i.e. without findings) get none.
+     */
     private static TestCaseResult withLimitation(TestCaseResult result, Format format) {
         return format.limitation(result.testCaseId())
-                .filter(limitation -> result.outcome() != TestCaseResult.Outcome.NOT_APPLICABLE)
+                .filter(limitation -> result.outcome() == TestCaseResult.Outcome.PASSED || !result.findings().isEmpty())
                 .map(limitation -> new TestCaseResult(result.testCaseId(), result.datasetKey(), result.outcome(),
                         result.note() == null ? limitation : result.note() + "; " + limitation, result.findings()))
                 .orElse(result);
@@ -279,6 +282,7 @@ final class Results {
                                         .findFirst()
                                         .orElseGet(() -> notApplicable(testCase.id(), key, STOPPED))))
                         : Stream.of(stoppedRunWideResult(testCase.id(), received, evidence))))
+                .map(result -> withLimitation(result, evidence.history().format()))
                 .toList();
     }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FTI029UploadIdentifierResponse xmlns="urn:eu:move:eFTI:data:standard:FTI029UploadIdentifierResponse:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ExchangedDocumentContext>
+    <ram:MessageStandardSpecifiedDocumentContextParameter>
+      <ram:ID>eFTI</ram:ID>
+      <ram:SpecifiedDocumentVersion>
+        <ram:ID>1.0</ram:ID>
+      </ram:SpecifiedDocumentVersion>
+    </ram:MessageStandardSpecifiedDocumentContextParameter>
+  </ExchangedDocumentContext>
+  <ExchangedDocument>
+    <ram:ID schemeID="RFC 9562-4">{{messageId}}</ram:ID>
+    <ram:TypeCode>029</ram:TypeCode>
+    <ram:StatusCode>C</ram:StatusCode>
+    <ram:IssueDateTime>
+      <udt:DateTimeString format="207">{{timestamp}}</udt:DateTimeString>
+    </ram:IssueDateTime>
+    <ram:RequestedSpecifiedQuery>
+      <ram:ID schemeID="RFC 9562-4">{{requestId}}</ram:ID>
+    </ram:RequestedSpecifiedQuery>
+  </ExchangedDocument>
+</FTI029UploadIdentifierResponse>

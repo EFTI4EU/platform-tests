@@ -47,7 +47,7 @@ Usage: sh tst.sh <command> [arguments]
                                 host.docker.internal instead of localhost,
                                 e.g. http://host.docker.internal:8080/domibus/services/msh
                certificate.pem  public certificate your AP signs and encrypts with (PEM format)
-               platformId       platform identifier used in UILs (default: partyId)
+               platformId       platform identifier used in UILs, at most 17 characters (default: partyId)
              Writes platforms/<partyId>/ with the connection details for your AP (connection-info.txt),
              the certificate of the test runner's AP (tstgate.pem) and the runner configuration (tst.yml).
              Onboarded platforms are re-applied on every start and reset.
@@ -98,6 +98,7 @@ require_platform_id() {
     case $1 in
         '' | [.-]* | *[!A-Za-z0-9._-]*) die "invalid platform ID '$1': use letters, digits, '.', '_' and '-' only" ;;
     esac
+    [ ${#1} -le 17 ] || die "platform ID '$1' is longer than 17 characters, the maximum of the message schema (without a platformId argument, the party ID is the platform ID)"
 }
 
 # Host port of a running service; the port settings are in docker-compose.yml only.
@@ -109,6 +110,11 @@ published_port() {
 
 gate_endpoint() {
     printf 'http://localhost:%s/domibus/services/msh?domain=%s\n' "$(published_port domibus 8080)" "$GATE_PARTY"
+}
+
+# The configuration of an onboarded platform keeps the gate ID of the pseudo platform's.
+gate_id() {
+    sed -n '/^gate:/,/^[^ ]/s/^  id: *\([^ #]*\).*/\1/p' "$PLATFORMS_DIR/$BUILT_IN_PLATFORM/tst.yml"
 }
 
 # Attribute $2 of the first element $1 in the PMode template, e.g.: pmode_value service type
@@ -240,12 +246,13 @@ TEST RUNNER AP
   Party ID          $GATE_PARTY
   Party ID type     $(pmode_value partyIdType value)
   Certificate       tstgate.pem (signing and encryption, alias $GATE_PARTY)
+  Gate ID           $(gate_id) (in the UIL of your identifier uploads)
 
 YOUR AP AS CONFIGURED AT THE TEST RUNNER AP
   Party ID          $party (same party ID type)
   AS4 endpoint      $endpoint
   Certificate       certificate.pem (must be the one your AP signs with and decrypts with)
-  Platform ID       $platform_id (in UILs)
+  Platform ID       $platform_id (in the UIL of your identifier uploads)
 
 USER MESSAGES (both directions)
   MEP / binding     one-way / push

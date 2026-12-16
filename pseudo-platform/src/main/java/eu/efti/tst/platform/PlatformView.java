@@ -1,5 +1,6 @@
 package eu.efti.tst.platform;
 
+import eu.efti.tst.core.MessageKind;
 import eu.efti.tst.core.MessageTable;
 import eu.efti.tst.core.ParsedMessage;
 
@@ -32,17 +33,19 @@ public record PlatformView(
     }
 
     /**
-     * The messages of a data set: those carrying its ID, those sharing a request ID with them (responses carry no
-     * data set ID), and those referring to any of these by AS4 RefToMessageId (responses without request ID).
+     * The messages of a data set: those carrying its ID, those referring to any of these by AS4 RefToMessageId
+     * (responses), and those without data set ID and RefToMessageId sharing a request ID with them. The request ID of a
+     * follow-up is not shared, as it may be that of a data request for another data set.
      */
     public List<ParsedMessage> messagesOf(String datasetId) {
         Optional<String> id = Optional.of(datasetId);
         Set<String> requestIds = messages.stream()
-                .filter(message -> message.datasetId().equals(id))
+                .filter(message -> message.datasetId().equals(id) && message.kind() != MessageKind.FOLLOW_UP)
                 .flatMap(message -> message.requestId().stream())
                 .collect(Collectors.toSet());
         Predicate<ParsedMessage> direct = message -> message.datasetId().equals(id)
-                || message.requestId().filter(requestIds::contains).isPresent();
+                || message.datasetId().isEmpty() && message.record().refToMessageId() == null
+                && message.requestId().filter(requestIds::contains).isPresent();
         Set<String> as4MessageIds = messages.stream().filter(direct)
                 .map(message -> message.record().as4MessageId())
                 .collect(Collectors.toSet());
