@@ -28,6 +28,7 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +56,8 @@ final class Fixtures {
     static final String DATASET_ID = "0b6f3f3e-3c1a-4f6e-9d4b-2a7c5e8f1a90";
     static final ConformanceContext CONTEXT = new ConformanceContext(GATE, PLATFORM, Duration.ofSeconds(60),
             ConformanceContext.Mode.TEST_RUN);
-    static final Instant T0 = Instant.parse("2026-09-15T07:00:00Z");
+    /** The current time, as the messages of the format state the time they are rendered at (T-DAT-02 compares both). */
+    static final Instant T0 = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     static final DatasetPlan DS1_PLAN = plan("DS1");
     private static final XsltExecutable CONSIGNEE_SIGNATURE =
             compile(FORMAT_DIR.resolve("platform").resolve("consignee-signature.xsl"));
@@ -218,7 +220,7 @@ final class Fixtures {
     /** The message as parsed by a format that exposes the gate and platform identifiers of a UIL in it. */
     static ParsedMessage withUil(ParsedMessage message, String gateId, String platformId) {
         return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.messageId(),
-                message.requestId(), message.referencedRequestId(), Optional.of(gateId), Optional.of(platformId),
+                message.timestamp(), message.requestId(), message.referencedRequestId(), Optional.of(gateId), Optional.of(platformId),
                 message.datasetId(), message.status(), message.success(), message.description(), message.message(),
                 message.subsetIds(), message.dataset(), message.identifiers());
     }

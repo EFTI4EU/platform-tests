@@ -65,7 +65,7 @@ class StepChecksTest {
     /** The message as parsed if it carried this data set. */
     private static ParsedMessage withDataset(ParsedMessage message, String dataset) {
         return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.messageId(),
-                message.requestId(), message.referencedRequestId(), message.gateId(), message.platformId(),
+                message.timestamp(), message.requestId(), message.referencedRequestId(), message.gateId(), message.platformId(),
                 message.datasetId(), message.status(), message.success(), message.description(), message.message(),
                 message.subsetIds(), Optional.of(dataset), message.identifiers());
     }
@@ -308,12 +308,23 @@ class StepChecksTest {
         String partial = FORMAT.filterBySubsets(DS1_CORRECTED, List.of(DS1_PLAN.subsets().getFirst()));
         IdentifierSet partialValues = FORMAT.identifiers(FORMAT.deriveIdentifiers(partial));
         List<IdentifierType> lacking = Arrays.stream(IdentifierType.values())
-                .filter(type -> partialValues.get(type).isEmpty() && !CORRECTED.get(type).isEmpty())
+                .filter(type -> type.required() && partialValues.get(type).isEmpty() && !CORRECTED.get(type).isEmpty())
                 .toList();
 
         assertThat(lacking).isNotEmpty();
         assertThat(details(registration(partial, Set.of())))
                 .containsAll(lacking.stream().map(type -> "Identifier " + type + ": expected " + CORRECTED.get(type) + " but found [].").toList());
+    }
+
+    @Test
+    void identifierAnUploadMayOmitMustBeCorrectIfUploaded() {
+        String acceptanceCountry = "(?s)(<ram:CarrierAcceptanceLogisticsLocation>.*?<ram:CountryID>)DE(</ram:CountryID>)";
+
+        assertThat(CORRECTED.get(IdentifierType.CARRIER_ACCEPTANCE_COUNTRY)).containsExactly("DE");
+        assertThat(registration(DS1_CORRECTED.replaceFirst(acceptanceCountry + ".*?</ram:CarrierAcceptanceLogisticsLocation>", ""),
+                Set.of())).isEmpty();
+        assertThat(details(registration(DS1_CORRECTED.replaceFirst(acceptanceCountry, "$1PL$2"), Set.of())))
+                .containsExactly("Identifier CARRIER_ACCEPTANCE_COUNTRY: expected [DE] but found [PL].");
     }
 
     @Test
@@ -438,7 +449,7 @@ class StepChecksTest {
     void uilCheckIsNotedAsSkippedIfTheUploadCarriesNoUil() {
         ParsedMessage upload = upload(DATASET_ID, DS1);
         ParsedMessage withoutUil = new ParsedMessage(upload.record(), upload.kind(), upload.malformation(), upload.messageId(),
-                upload.requestId(), upload.referencedRequestId(), Optional.empty(), Optional.empty(), upload.datasetId(),
+                upload.timestamp(), upload.requestId(), upload.referencedRequestId(), Optional.empty(), Optional.empty(), upload.datasetId(),
                 upload.status(), upload.success(), upload.description(), upload.message(), upload.subsetIds(), upload.dataset(),
                 upload.identifiers());
 

@@ -8,6 +8,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -288,6 +290,24 @@ class ConformanceChecksTest {
         assertThat(details(findings)).contains("/shipment/vehicle/plate is mandatory in [S1] but missing");
     }
 
+    @ParameterizedTest
+    @CsvSource({"0, true", "-290, true", "290, true", "-3600, false", "310, false"})
+    void messageTimestampMustLieWithinTheToleranceOfTheTimeOfReceipt(long secondsAfterReceipt, boolean passes) {
+        Format format = Format.load(Path.of("..", "formats", "xm-v1.0-beta"));
+        DateTimeFormatter pattern = DateTimeFormatter.ofPattern("yyyyMMddHHmmssZ");
+        String upload = format.render("identifier-upload", Map.of("requestId", UUID.randomUUID().toString(), "gateId", GATE,
+                "platformId", PLATFORM, "datasetId", DATASET_ID, "identifiers", "",
+                "timestamp", T0.plusSeconds(secondsAfterReceipt).atOffset(ZoneOffset.ofHours(2)).format(pattern)));
+
+        List<Finding> findings = ConformanceChecks.checkAndAppend(fromPlatform(upload, T0), new MessageHistory(format), CONTEXT)
+                .findings();
+
+        assertThat(findings).filteredOn(finding -> finding.detail().startsWith("Message timestamp"))
+                .extracting(Finding::testCaseId, Finding::detail)
+                .isEqualTo(passes ? List.of() : List.of(tuple("T-DAT-02", "Message timestamp " + T0.plusSeconds(secondsAfterReceipt)
+                        + " deviates by more than 5 minutes from the time of receipt " + T0 + ".")));
+    }
+
     @Test
     void returnedIdentifiersMustMatchTheLatestUpload() {
         upload(DATASET, true);
@@ -379,6 +399,22 @@ class ConformanceChecksTest {
 
         assertThat(requestAndRespond("S1 S2", twoEquipments)).extracting(Finding::testCaseId, Finding::detail).contains(tuple(
                 "T-DAT-05", "TRANSPORT_EQUIPMENT: registered [EQ1|PL|TE|1] but the data set contains [EQ1|PL|TE|, EQ1|PL|TE|]."));
+    }
+
+    @Test
+    void identifierAnUploadMayOmitIsNotComparedUnlessUploaded() {
+        upload(DATASET, true);
+
+        assertThat(requestAndRespond("S1 S2", FULL_RESPONSE.replace("</vehicle>", "<kind>31</kind></vehicle>"))).isEmpty();
+    }
+
+    @Test
+    void uploadedIdentifierAnUploadMayOmitMustMatchTheReturnedDataSet() {
+        upload(DATASET.replace("</vehicle>", "<kind>31</kind></vehicle>"), true);
+
+        assertThat(requestAndRespond("S1 S2", FULL_RESPONSE.replace("</vehicle>", "<kind>32</kind></vehicle>")))
+                .extracting(Finding::testCaseId, Finding::detail)
+                .containsExactly(tuple("T-DAT-05", "TRANSPORT_MEANS_TYPE: registered [31] but the data set contains [32]."));
     }
 
     @Test

@@ -119,8 +119,7 @@ alternative). Runner and platform must use the same format:
 | `PLATFORM_FORMAT_DIR` | Pseudo-platform in the Docker stack: `pseudo-platform/Dockerfile`, or an `environment:` entry of `pseudo-platform` in `deploy/docker-compose.yml`. |
 | `platform.format-dir` | Pseudo-platform in a local run: `pseudo-platform/src/main/resources/application.yml`. |
 
-Code
-changes are only needed if the new format brings new concepts (e.g. a new message kind) or XSD constructs
+Code changes are only needed if the new format brings new concepts (e.g. a new message kind) or XSD constructs
 the subset model does not support yet (e.g. element references or groups; loading such a format fails instead of
 building a wrong model). `FormatContractTest` checks every format folder automatically (templates, test data, identifier
 definitions, and that the markdown in `testdata/` holds every value of the XML test data that the platform does not
@@ -162,7 +161,8 @@ checked.findings().forEach(this::report);   // e.g. log or alert
 ```
 
 - A `MessageRecord` holds what any AS4 access point knows about a message: IDs, parties, conversation ID,
-  RefToMessageId, direction, timestamp and the XML payload.
+  RefToMessageId, direction, timestamp (when the gate sent or received it; the timestamp a platform states in its
+  message must lie within 5 minutes of it, T-DAT-02) and the XML payload.
 - The gate's own messages (data requests, follow-ups and the upload statuses it answers identifier uploads with)
   must be appended too (`Direction.TO_PLATFORM`). They yield no findings, but the checks of the platform's answers
   refer to them.
@@ -197,28 +197,23 @@ XPaths).
 - **Gaps in the message format (`xm-v1.0-beta`);** the report states those of T-DAT-01, T-DAT-02, T-DAT-03,
   T-DAT-05, and T-NEG-05 as a note on the test case, since their PASSED covers less than their
   description:
-  - The message timestamp is not checked; the gate identifier, platform identifier, and data set ID in responses only
-    where a response carries them (they are optional there) (T-DAT-02).
+  - The gate identifier, platform identifier, and data set ID in responses are only checked where a response carries
+    them (they are optional there) (T-DAT-02).
   - The identifier upload holds one separate list per field of the transport equipment (ID, registration country,
     category, sequence number) instead of one entry per piece of equipment: for two trailers uploaded as IDs `[A, B]`
     and registration countries `[DE, PL]`, which country belongs to which trailer is not recorded, so a platform that
     mixes them up sends a valid upload. The comparisons of an upload with the test data (T-RUN-02, T-RUN-03, T-RUN-06)
     and with the data response (T-DAT-05) therefore compare each field as a set of values, not per piece of equipment.
-  - Some fields of the identifier upload are compared neither with the test data nor with the data response: the
-    category of the carried transport equipment, the type code of the transport means, the countries of carrier
-    acceptance and delivery, and the loading and unloading dates and countries of the main carriage.
   - Of the fields the registry of identifiers requires according to the technical guidance, T-DAT-03 only requires
-    the mode of transport and the dangerous goods code in every upload.
+    the mode of transport and the dangerous goods code in every upload. The fields only the guidance adds (e.g. the
+    type code of the transport means, the countries of carrier acceptance and delivery) may be missing; if an upload
+    carries them, they must agree with the test data and the data response.
   - The data set has no dangerous goods indicator, so T-DAT-05 does not compare the uploaded dangerous goods code
     with the data response.
-  - The actual delivery date is a date without time of day, so the delivery date registered at the gate and returned
-    in the data set does not carry the time of the consignee signature.
-  - Transport means and mode of transport are read from the first main carriage of a data set only.
+  - Transport means (with its type code), mode of transport, loading, and unloading are read from the first main
+    carriage of a data set only.
   - Of the identifiers the schema declares as UUIDs, only the data set ID is checked for the UUID format; the message
     instance ID and the request ID of an identifier upload are not.
-  - The report shows the error code of an error response (e.g. 400, 404) as its status.
-  - Follow-up messages are only acknowledged by the platform; in the future they should also be answered with a
-    response similar to the eFTI data response.
   - Subset IDs are a code list in the schema, so the unknown subset ID of T-NEG-05 makes the request schema-invalid
     and the test case overlaps with the one for schema-invalid requests (T-NEG-02).
   - Field lengths and code lists are only checked as far as the schema enforces them (T-DAT-01). Test runs catch

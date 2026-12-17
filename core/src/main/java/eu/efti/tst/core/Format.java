@@ -29,8 +29,11 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -63,8 +66,8 @@ public final class Format {
     private static final Pattern PLACEHOLDER = Pattern.compile(
             "\\{\\{#(\\w+)}}(.*?)\\{\\{/\\1}}|\\{\\{\\{(\\w+)}}}|\\{\\{(\\w+)}}", Pattern.DOTALL);
     private static final Pattern XML_DECLARATION = Pattern.compile("^\\s*<\\?xml[^>]*\\?>");
-    private static final List<String> FIELDS = List.of("messageId", "requestId", "referencedRequestId", "gateId", "platformId",
-            "datasetId", "status", "description", "message", "subsetIds", "dataset", "identifiers");
+    private static final List<String> FIELDS = List.of("messageId", "timestamp", "requestId", "referencedRequestId", "gateId",
+            "platformId", "datasetId", "status", "description", "message", "subsetIds", "dataset", "identifiers");
     private static final Set<String> XML_FIELDS = Set.of("dataset", "identifiers");
     private static final String LIMITATION_PREFIX = "limitation.";
     private static final Map<String, Function<ParsedMessage, Optional<String>>> ECHOABLE_FIELDS = Map.of(
@@ -213,8 +216,8 @@ public final class Format {
                 .filter(field -> properties.containsKey("field." + field))
                 .collect(Collectors.toMap(field -> field, field -> xpath(compiler, property.apply("field." + field))));
         identifierPaths = new EnumMap<>(IdentifierType.class);
-        Arrays.stream(IdentifierType.values())
-                .forEach(type -> identifierPaths.put(type, xpath(compiler, property.apply("identifier." + type))));
+        Arrays.stream(IdentifierType.values()).forEach(type -> identifierPaths.put(type, xpath(compiler,
+                type.required() ? property.apply("identifier." + type) : properties.getProperty("identifier." + type, "()"))));
         successStatus = Set.of(property.apply("status.success").split("\\s+"));
         invalidRequestStatus = property.apply("status.invalidRequest");
         notFoundStatus = property.apply("status.notFound");
@@ -224,6 +227,9 @@ public final class Format {
                 .map(value -> positiveInt("description.maxLength", value.strip()));
         timestampFormat = Optional.ofNullable(properties.getProperty("timestamp.pattern"))
                 .map(pattern -> DateTimeFormatter.ofPattern(pattern.strip()));
+        if (fields.containsKey("timestamp") && timestampFormat.isEmpty()) {
+            throw new IllegalArgumentException("field.timestamp needs timestamp.pattern to read its values");
+        }
         Map<Path, Schema> schemaByPath = new HashMap<>();
         schemas = new EnumMap<>(MessageKind.class);
         kindByRoot.values().forEach(kind -> schemas.put(kind, schemaByPath.computeIfAbsent(
@@ -239,7 +245,7 @@ public final class Format {
         identifierElements = new EnumMap<>(IdentifierType.class);
         Arrays.stream(IdentifierType.values()).forEach(type -> {
             String key = "identifier." + type + ".dataset";
-            List<List<String>> elements = paths(property.apply(key));
+            List<List<String>> elements = paths(type.required() ? property.apply(key) : properties.getProperty(key, ""));
             elements.stream().filter(path -> !path.isEmpty() && !datasetSchema.declares(path)).findFirst().ifPresent(path -> {
                 throw new IllegalArgumentException(key + " names " + String.join("/", path)
                         + ", which the data set schema does not declare");
@@ -397,12 +403,21 @@ public final class Format {
             XdmNode document = build(record.payload());
             Optional<String> status = first("status", document);
             return new ParsedMessage(record, kindOf(document), Optional.empty(), first("messageId", document),
-                    first("requestId", document), first("referencedRequestId", document), first("gateId", document),
+                    first("timestamp", document).flatMap(this::instant), first("requestId", document), first("referencedRequestId", document), first("gateId", document),
                     first("platformId", document), first("datasetId", document), status,
                     status.filter(successStatus::contains).isPresent(), first("description", document),
                     first("message", document), all("subsetIds", document), first("dataset", document), first("identifiers", document));
         } catch (RuntimeException e) {
             return ParsedMessage.malformed(record, Objects.requireNonNullElse(e.getMessage(), e.toString()));
+        }
+    }
+
+    /** The instant of a message timestamp, empty if it is not in the format's timestamp pattern (T-DAT-01 reports that). */
+    private Optional<Instant> instant(String timestamp) {
+        try {
+            return timestampFormat.map(pattern -> OffsetDateTime.parse(timestamp.strip(), pattern).toInstant());
+        } catch (DateTimeParseException e) {
+            return Optional.empty();
         }
     }
 

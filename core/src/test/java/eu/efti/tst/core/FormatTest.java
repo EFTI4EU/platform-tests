@@ -14,6 +14,8 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -353,17 +355,53 @@ class FormatTest {
     }
 
     @Test
+    void identifiersOfFormatXmThatAnUploadMayOmitAreReadFromDataSetAndUpload() {
+        String country = "<ram:OccurrenceLogisticsLocation><ram:PostalTradeAddress><ram:CountryID>%s</ram:CountryID>"
+                + "</ram:PostalTradeAddress></ram:OccurrenceLogisticsLocation>";
+        String date = "<ram:ActualOccurrenceDateTime><udt:DateTimeString format='%s'>%s</udt:DateTimeString></ram:ActualOccurrenceDateTime>";
+        String dataset = "<SpecifiedSupplyChainConsignment xmlns='urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1' "
+                + "xmlns:ram='urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34' "
+                + "xmlns:udt='urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34'>"
+                + "<ram:CarrierAcceptanceLogisticsLocation><ram:PostalTradeAddress><ram:CountryID>DE</ram:CountryID>"
+                + "</ram:PostalTradeAddress></ram:CarrierAcceptanceLogisticsLocation>"
+                + "<ram:ConsigneeReceiptLogisticsLocation><ram:PostalTradeAddress><ram:CountryID>IT</ram:CountryID>"
+                + "</ram:PostalTradeAddress></ram:ConsigneeReceiptLogisticsLocation>"
+                + "<ram:UtilizedLogisticsTransportEquipment><ram:CarriedAssociatedTransportEquipment><ram:CategoryCode>SW"
+                + "</ram:CategoryCode></ram:CarriedAssociatedTransportEquipment></ram:UtilizedLogisticsTransportEquipment>"
+                + "<ram:MainCarriageLogisticsTransportMovement><ram:ModeCode>3</ram:ModeCode>"
+                + "<ram:LoadingTransportEvent>" + date.formatted("205", "202609150800+0200") + country.formatted("AT")
+                + "</ram:LoadingTransportEvent>"
+                + "<ram:UnloadingTransportEvent>" + date.formatted("102", "20260916") + country.formatted("CH")
+                + "</ram:UnloadingTransportEvent>"
+                + "<ram:UsedLogisticsTransportMeans><ram:TypeCode>1501</ram:TypeCode></ram:UsedLogisticsTransportMeans>"
+                + "</ram:MainCarriageLogisticsTransportMovement></SpecifiedSupplyChainConsignment>";
+        String upload = XM.render("identifier-upload", Map.of("requestId", UUID.randomUUID().toString(), "datasetId", DATASET_ID,
+                "gateId", GATE, "platformId", PLATFORM, "identifiers", XM.deriveIdentifiers(dataset)));
+        IdentifierSet uploaded = XM.identifiers(XM.parse(Fixtures.toPlatform(upload, Instant.now())).identifiers().orElseThrow());
+
+        assertThat(XM.validateSchema(upload)).isEmpty();
+        assertThat(Arrays.stream(IdentifierType.values()).filter(type -> !type.required()))
+                .allSatisfy(type -> assertThat(uploaded.get(type)).as(type.toString()).isEqualTo(XM.identifiers(dataset).get(type)));
+        assertThat(uploaded.values()).containsAllEntriesOf(Map.of(
+                IdentifierType.TRANSPORT_MEANS_TYPE, List.of("1501"), IdentifierType.CARRIED_EQUIPMENT_CATEGORY, List.of("SW"),
+                IdentifierType.CARRIER_ACCEPTANCE_COUNTRY, List.of("DE"), IdentifierType.DELIVERY_COUNTRY, List.of("IT"),
+                IdentifierType.LOADING_DATE, List.of("2026-09-15T06:00:00Z|205"), IdentifierType.LOADING_COUNTRY, List.of("AT"),
+                IdentifierType.UNLOADING_DATE, List.of("20260916|102"), IdentifierType.UNLOADING_COUNTRY, List.of("CH")));
+    }
+
+    @Test
     void identifierExpressionsOfFormatXmReadTheSameValuesFromDataSetAndUpload() {
         String dataset = Fixtures.read(XM_DIR.resolve(Path.of("testdata", "ds1c-road-cabotage.xml")));
         String upload = XM.render("identifier-upload", Map.of("requestId", "u-1", "datasetId", DATASET_ID,
                 "gateId", GATE, "platformId", PLATFORM, "identifiers", XM.deriveIdentifiers(dataset)));
-        Map<IdentifierType, List<String>> expected = new HashMap<>(Map.of(
+        Map<IdentifierType, List<String>> expected = new EnumMap<>(IdentifierType.class);
+        Arrays.stream(IdentifierType.values()).forEach(type -> expected.put(type, List.of()));
+        expected.putAll(Map.of(
                 IdentifierType.TRANSPORT_MEANS, List.of("BAB132|PL"),
                 IdentifierType.TRANSPORT_EQUIPMENT, List.of("LTC4712T|||", "PO4711T|||", "|DE||", "|PL||", "||TE|", "|||1", "|||2"),
-                IdentifierType.CARRIED_EQUIPMENT, List.of(),
                 IdentifierType.CARRIER_ACCEPTANCE_DATE, List.of("2026-09-15T06:00:00Z|205"),
-                IdentifierType.ACTUAL_DELIVERY_DATE, List.of(),
-                IdentifierType.MODE_OF_TRANSPORT, List.of("3"), IdentifierType.DANGEROUS_GOODS, List.of()));
+                IdentifierType.MODE_OF_TRANSPORT, List.of("3"), IdentifierType.TRANSPORT_MEANS_TYPE, List.of("3100"),
+                IdentifierType.CARRIER_ACCEPTANCE_COUNTRY, List.of("DE"), IdentifierType.DELIVERY_COUNTRY, List.of("DE")));
         String uploaded = XM.parse(Fixtures.toPlatform(upload, Instant.now())).identifiers().orElseThrow();
 
         assertThat(XM.identifiers(dataset).values()).isEqualTo(expected);

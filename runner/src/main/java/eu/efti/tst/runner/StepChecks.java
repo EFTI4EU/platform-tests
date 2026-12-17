@@ -145,7 +145,7 @@ final class StepChecks {
                         if (values.isEmpty()) {
                             found.accept(type + ": no value");
                         }
-                    } else if (!expected.get(type).equals(values)) {
+                    } else if (!expected.get(type).equals(values) && (type.required() || !values.isEmpty())) {
                         found.accept(type + ": expected " + expected.get(type) + " but found " + values);
                     }
                 })
@@ -253,7 +253,8 @@ final class StepChecks {
     /**
      * Checks an identifier upload of the lifecycle: it passes the gate's validation, the UIL carries the gate's and
      * the platform's identifiers (if the format exposes them) and it carries exactly the expected identifier values,
-     * except for {@link #SET_AT_CARRIER_SIGNATURE}, which only need a value.
+     * except for {@link #SET_AT_CARRIER_SIGNATURE}, which only need a value, and for the identifiers an upload may
+     * omit ({@link IdentifierType#required}), which are compared only if the upload carries them.
      *
      * @param setByPlatform further identifier types that only need a value (e.g. {@link #SET_AT_CONSIGNEE_SIGNATURE})
      */

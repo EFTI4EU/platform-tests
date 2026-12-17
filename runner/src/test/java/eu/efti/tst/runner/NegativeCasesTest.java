@@ -78,7 +78,7 @@ class NegativeCasesTest {
         // a follow-up without its own request ID that still names the data request can be acknowledged correlatably
         ParsedMessage followUp = sent(render("follow-up", "g", "p"));
         ParsedMessage withoutOwnRequestId = new ParsedMessage(followUp.record(), followUp.kind(), followUp.malformation(),
-                followUp.messageId(), Optional.empty(), followUp.referencedRequestId(), followUp.gateId(), followUp.platformId(),
+                followUp.messageId(), followUp.timestamp(), Optional.empty(), followUp.referencedRequestId(), followUp.gateId(), followUp.platformId(),
                 followUp.datasetId(), followUp.status(), followUp.success(), followUp.description(), followUp.message(),
                 followUp.subsetIds(), followUp.dataset(), followUp.identifiers());
         assertThat(NegativeCases.forMalformed(withoutOwnRequestId, FORMAT)).isEqualTo(Expectation.ERROR);

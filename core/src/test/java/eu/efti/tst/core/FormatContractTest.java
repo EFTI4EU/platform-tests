@@ -520,7 +520,7 @@ class FormatContractTest {
         Properties properties = properties(dir);
 
         for (IdentifierType type : IdentifierType.values()) {
-            List<String> paths = Arrays.stream(properties.getProperty("identifier." + type + ".dataset").split(",", -1))
+            List<String> paths = Arrays.stream(properties.getProperty("identifier." + type + ".dataset", "").split(",", -1))
                     .map(String::strip).toList();
             for (int field = 0; field < paths.size(); field++) {
                 if (!paths.get(field).isEmpty()) {

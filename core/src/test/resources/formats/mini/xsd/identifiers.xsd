@@ -17,6 +17,7 @@
     <xsd:sequence>
       <xsd:element name="plate" type="xsd:token" minOccurs="0"/>
       <xsd:element name="country" type="xsd:token" minOccurs="0"/>
+      <xsd:element name="kind" type="xsd:token" minOccurs="0"/>
     </xsd:sequence>
   </xsd:complexType>
   <xsd:complexType name="Equipment">

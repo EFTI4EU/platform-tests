@@ -39,11 +39,21 @@
           <ram:SpecifiedDateTime><xsl:copy-of select="." copy-namespaces="no"/></ram:SpecifiedDateTime>
         </ram:CarrierAcceptanceDateParameterScope>
       </xsl:for-each>
+      <xsl:call-template name="scope">
+        <xsl:with-param name="name" select="'CarrierAcceptanceCountryParameterScope'"/>
+        <xsl:with-param name="valueName" select="'CountryID'"/>
+        <xsl:with-param name="values" select="ram:CarrierAcceptanceLogisticsLocation/ram:PostalTradeAddress/ram:CountryID"/>
+      </xsl:call-template>
       <xsl:for-each select="ram:DeliveryTransportEvent/ram:ActualOccurrenceDateTime/udt:DateTimeString">
         <ram:DeliveryDateParameterScope>
           <ram:SpecifiedDateTime><xsl:copy-of select="." copy-namespaces="no"/></ram:SpecifiedDateTime>
         </ram:DeliveryDateParameterScope>
       </xsl:for-each>
+      <xsl:call-template name="scope">
+        <xsl:with-param name="name" select="'DeliveryCountryParameterScope'"/>
+        <xsl:with-param name="valueName" select="'CountryID'"/>
+        <xsl:with-param name="values" select="ram:ConsigneeReceiptLogisticsLocation/ram:PostalTradeAddress/ram:CountryID"/>
+      </xsl:call-template>
       <!-- Code list eFTI Yes/No Indicator: 1 = yes, 2 = no; yes if the consignment, a goods item, or a (carried)
            transport equipment holds dangerous goods details -->
       <ram:DangerousGoodsIndicationCodeParameterScope>
@@ -63,9 +73,34 @@
         <xsl:with-param name="values" select="$mainCarriage/ram:ModeCode"/>
       </xsl:call-template>
       <xsl:call-template name="scope">
+        <xsl:with-param name="name" select="'MainCarriageTransportMeansTypeCodeParameterScope'"/>
+        <xsl:with-param name="valueName" select="'TransportMeansParameterCode'"/>
+        <xsl:with-param name="values" select="$mainCarriage/ram:UsedLogisticsTransportMeans/ram:TypeCode"/>
+      </xsl:call-template>
+      <xsl:call-template name="scope">
         <xsl:with-param name="name" select="'TransportMeansRegistrationCountryParameterScope'"/>
         <xsl:with-param name="valueName" select="'CountryID'"/>
         <xsl:with-param name="values" select="$mainCarriage/ram:UsedLogisticsTransportMeans/ram:RegistrationTradeCountry/ram:ID"/>
+      </xsl:call-template>
+      <xsl:for-each select="$mainCarriage/ram:LoadingTransportEvent/ram:ActualOccurrenceDateTime/udt:DateTimeString">
+        <ram:MainCarriageLoadingDateParameterScope>
+          <ram:SpecifiedDateTime><xsl:copy-of select="." copy-namespaces="no"/></ram:SpecifiedDateTime>
+        </ram:MainCarriageLoadingDateParameterScope>
+      </xsl:for-each>
+      <xsl:call-template name="scope">
+        <xsl:with-param name="name" select="'MainCarriageLoadingCountryParameterScope'"/>
+        <xsl:with-param name="valueName" select="'CountryID'"/>
+        <xsl:with-param name="values" select="$mainCarriage/ram:LoadingTransportEvent/ram:OccurrenceLogisticsLocation/ram:PostalTradeAddress/ram:CountryID"/>
+      </xsl:call-template>
+      <xsl:for-each select="$mainCarriage/ram:UnloadingTransportEvent/ram:ActualOccurrenceDateTime/udt:DateTimeString">
+        <ram:MainCarriageUnloadingDateParameterScope>
+          <ram:SpecifiedDateTime><xsl:copy-of select="." copy-namespaces="no"/></ram:SpecifiedDateTime>
+        </ram:MainCarriageUnloadingDateParameterScope>
+      </xsl:for-each>
+      <xsl:call-template name="scope">
+        <xsl:with-param name="name" select="'MainCarriageUnloadingCountryParameterScope'"/>
+        <xsl:with-param name="valueName" select="'CountryID'"/>
+        <xsl:with-param name="values" select="$mainCarriage/ram:UnloadingTransportEvent/ram:OccurrenceLogisticsLocation/ram:PostalTradeAddress/ram:CountryID"/>
       </xsl:call-template>
       <xsl:call-template name="scope">
         <xsl:with-param name="name" select="'UsedTransportEquipmentIDParameterScope'"/>
