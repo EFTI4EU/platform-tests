@@ -65,6 +65,11 @@ final class Results {
                 List.of());
     }
 
+    /** Only a result of {@link #notExecuted} is failed without findings: an evaluated failure carries its findings. */
+    private static boolean isNotExecuted(TestCaseResult result) {
+        return result.outcome() == TestCaseResult.Outcome.FAILED && result.findings().isEmpty();
+    }
+
     /** The distinct paths of all comparisons after the label, nothing if there are none. */
     private static Stream<String> listed(String label, List<ConformanceChecks.RoundTripResult> comparisons,
                                          Function<ConformanceChecks.RoundTripResult, List<String>> paths) {
@@ -231,11 +236,11 @@ final class Results {
 
     /**
      * Adds what the format cannot evaluate of the test case to the note, as the outcome would otherwise claim it was
-     * checked. Results that claim no check (not applicable, or failed as not executed, i.e. without findings) get none.
+     * checked. Results that claim no check (not applicable or not executed) get none.
      */
     private static TestCaseResult withLimitation(TestCaseResult result, Format format) {
         return format.limitation(result.testCaseId())
-                .filter(limitation -> result.outcome() == TestCaseResult.Outcome.PASSED || !result.findings().isEmpty())
+                .filter(limitation -> result.outcome() != TestCaseResult.Outcome.NOT_APPLICABLE && !isNotExecuted(result))
                 .map(limitation -> new TestCaseResult(result.testCaseId(), result.datasetKey(), result.outcome(),
                         result.note() == null ? limitation : result.note() + "; " + limitation, result.findings()))
                 .orElse(result);

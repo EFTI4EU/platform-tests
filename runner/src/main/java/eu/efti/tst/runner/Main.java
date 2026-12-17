@@ -143,6 +143,7 @@ public final class Main {
             Operator operator = new ConsoleOperator(in, out);
             ConformanceContext context = new ConformanceContext(config.gate().id(), config.platform().id(),
                     ConformanceContext.LEGAL_RESPONSE_TIMEOUT, ConformanceContext.Mode.TEST_RUN);
+            Scenario.requireIdsOfFormat(format, context, plans.getFirst().subsets());
             engine = new GateEngine(format, new DomibusTransport(config.domibus(), config.platform().partyId(), operator::progress),
                     context, POLL_INTERVAL, OUTAGE_LIMIT, operator::progress);
             scenario = new Scenario(engine, operator, RECEIPT_GRACE, CLOSING_WAIT, OPERATOR_LIMIT);

@@ -47,7 +47,7 @@ Usage: sh tst.sh <command> [arguments]
                                 host.docker.internal instead of localhost,
                                 e.g. http://host.docker.internal:8080/domibus/services/msh
                certificate.pem  public certificate your AP signs and encrypts with (PEM format)
-               platformId       platform identifier used in UILs, at most 17 characters (default: partyId)
+               platformId       platform identifier used in UILs (default: partyId)
              Writes platforms/<partyId>/ with the connection details for your AP (connection-info.txt),
              the certificate of the test runner's AP (tstgate.pem) and the runner configuration (tst.yml).
              Onboarded platforms are re-applied on every start and reset.
@@ -98,7 +98,6 @@ require_platform_id() {
     case $1 in
         '' | [.-]* | *[!A-Za-z0-9._-]*) die "invalid platform ID '$1': use letters, digits, '.', '_' and '-' only" ;;
     esac
-    [ ${#1} -le 17 ] || die "platform ID '$1' is longer than 17 characters, the maximum of the message schema (without a platformId argument, the party ID is the platform ID)"
 }
 
 # Host port of a running service; the port settings are in docker-compose.yml only.

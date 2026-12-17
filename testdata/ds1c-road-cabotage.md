@@ -51,7 +51,7 @@ A Polish carrier performs a domestic carriage within Germany: a cabotage operati
 | Consignor - postcode | `04109` |
 | Consignor - street | `Musterstrasse` |
 | Gross weight of the consignment (eFTI41) | `12500 KGM` |
-| Dangerous goods on board | no (ri-v0.5: `false`; xm-v1.0-beta: not part of the data set, the identifier upload carries code `2`) |
+| Dangerous goods on board | no (`false`) |
 | Mode of transport (eFTI581) | `3` (road) |
 | Transport means - registration plate (eFTI618) | `BAB132` (deliberate typo), corrected to `BAB123`; scheme agency `ZZZ` (mutually defined) |
 | Transport means - registration country (eFTI620) | `PL` |

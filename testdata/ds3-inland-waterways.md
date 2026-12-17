@@ -33,7 +33,7 @@ A pushed dry cargo barge without engine carries the goods from the port of Duisb
 | Consignor - postcode | `47119` |
 | Consignor - street | `TST Synthetic Hafenkai Ruhrort-Süd` |
 | Gross weight of the consignment (eFTI41) | `850000 KGM` |
-| Dangerous goods on board | no (ri-v0.5: `false`; xm-v1.0-beta: not part of the data set, the identifier upload carries code `2`) |
+| Dangerous goods on board | no (`false`) |
 | Mode of transport (eFTI581) | `8` (inland waterway) |
 | Transport means - ENI vessel number (eFTI618) | `04807132` (deliberate typo), corrected to `04807123`; scheme agency `6` (UNECE) |
 | Transport means - registration country (eFTI620) | `DE` |
@@ -42,7 +42,7 @@ A pushed dry cargo barge without engine carries the goods from the port of Duisb
 
 | Data element | Value |
 |---|---|
-| Dangerous goods on board | yes instead of no (ri-v0.5: `true`; xm-v1.0-beta: code `1` in the identifier upload) |
+| Dangerous goods on board | yes (`true`) instead of no |
 | Consignee - name (eFTI68) | `TST Synthetic Consignee Haven BV` |
 | Consignee - building number | `30` |
 | Consignee - city | `Rotterdam` |

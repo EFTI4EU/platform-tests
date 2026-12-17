@@ -33,7 +33,7 @@ A swap body on a semi-trailer is carried by road from the consignor in Leipzig t
 | Consignor - postcode | `04109` |
 | Consignor - street | `TST Synthetic Logistikpark Südring` |
 | Gross weight of the consignment (eFTI41) | `12500 KGM` |
-| Dangerous goods on board | no (ri-v0.5: `false`; xm-v1.0-beta: not part of the data set, the identifier upload carries code `2`) |
+| Dangerous goods on board | no (`false`) |
 | Mode of transport (eFTI581) | `3` (road) |
 | Sequence number of the transport movement (eFTI1022) | `1` |
 | Unloading - name of the certifying (stamping) party (eFTI605) | `TST Synthetic Rail Authority Leipzig` |
@@ -55,7 +55,7 @@ A swap body on a semi-trailer is carried by road from the consignor in Leipzig t
 
 | Data element | Value |
 |---|---|
-| Dangerous goods on board | yes instead of no (ri-v0.5: `true`; xm-v1.0-beta: code `1` in the identifier upload) |
+| Dangerous goods on board | yes (`true`) instead of no |
 | Consignee - name (eFTI68) | `TST Synthetic Consignee Logistica` |
 | Consignee - building number | `42` |
 | Consignee - city | `Verona` |

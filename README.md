@@ -25,16 +25,6 @@ New here and just want to run it? Go to **[GETTING_STARTED.md](GETTING_STARTED.m
 > [!NOTE]
 > **Not official test cases.** The executed test cases are placeholders until eFTI4LIVE TG 2.5 has prepared refined test cases and/or the EU Commission has released the official technical conformance test (TCT) specification.
 
-> [!NOTE]
-> The tests are based on the official eFTI XML schema V1.0.0 beta (`formats/xm-v1.0-beta`, see
-> [known limitations](#known-limitations)). The message format of the eFTI reference implementation
-> (`formats/ri-v0.5`) is available as an alternative. Runner and platform must use the same format, so point all of
-> these to its folder: `formatDir` in the runner configuration of each platform (`deploy/platforms/<partyId>/tst.yml`;
-> `onboard` copies it from the pseudo platform's), `PLATFORM_FORMAT_DIR` of the pseudo platform in the Docker stack
-> (set in `pseudo-platform/Dockerfile`, overridden by an `environment:` entry of `pseudo-platform` in
-> `deploy/docker-compose.yml`), and `platform.format-dir` in `pseudo-platform/src/main/resources/application.yml` for
-> a local run.
-
 ## How it works
 
 The test runner plays the role of the gate. It has its own eDelivery access point (a Domibus domain) and
@@ -110,8 +100,8 @@ The message format will change, as the official eFTI XML schema is still a beta 
 
 | File | Purpose |
 |---|---|
-| `xsd/` | The message schemas, one per message kind, and the data set schema (checked in T-DAT-01; its subset annotations drive subset filtering). |
-| `subsets.xml` | The subset membership of every data element, for a format whose XSD has no subset annotations. |
+| `xsd/` | The message and data set schemas (checked in T-DAT-01), with or without subset annotations. |
+| `subsets.xml` | The subset membership of every data element, which drives subset filtering, for a format whose XSD has no subset annotations. |
 | `identifiers.xsl` | Derives the identifiers an identifier upload carries from a data set. |
 | `format.properties` | Root element per message kind, XPaths for all fields, status code meanings, identifier definitions, fields ignored in the round trip, the code of road transport, what a test case cannot evaluate in the format (shown as a note in the report). |
 | `schematron/messages.sch` | Rules on single messages, each tagged with its test case ID (e.g. status logic, mode of transport present). |
@@ -120,7 +110,16 @@ The message format will change, as the official eFTI XML schema is still a beta 
 | `platform/` | Format-specific helpers of the pseudo-platform only. |
 
 Ideally, to support a new XML format version it should therefore be enough to add a sibling folder next to the
-existing ones and point the configuration to it. Code
+existing ones and point the configuration to it (default: `xm-v1.0-beta`; `ri-v0.5` is available as an
+alternative). Runner and platform must use the same format:
+
+| Setting | Where |
+|---|---|
+| `formatDir` | Runner configuration of each platform, `deploy/platforms/<partyId>/tst.yml` (`onboard` copies it from the pseudo-platform's). |
+| `PLATFORM_FORMAT_DIR` | Pseudo-platform in the Docker stack: `pseudo-platform/Dockerfile`, or an `environment:` entry of `pseudo-platform` in `deploy/docker-compose.yml`. |
+| `platform.format-dir` | Pseudo-platform in a local run: `pseudo-platform/src/main/resources/application.yml`. |
+
+Code
 changes are only needed if the new format brings new concepts (e.g. a new message kind) or XSD constructs
 the subset model does not support yet (e.g. element references or groups; loading such a format fails instead of
 building a wrong model). `FormatContractTest` checks every format folder automatically (templates, test data, identifier
@@ -203,8 +202,11 @@ XPaths).
   - The identifier upload holds one separate list per field of the transport equipment (ID, registration country,
     category, sequence number) instead of one entry per piece of equipment: for two trailers uploaded as IDs `[A, B]`
     and registration countries `[DE, PL]`, which country belongs to which trailer is not recorded, so a platform that
-    mixes them up sends a valid upload. T-DAT-03 therefore checks these fields one by one, and T-DAT-05 compares each
-    field as a set of values, not per piece of equipment.
+    mixes them up sends a valid upload. The comparisons of an upload with the test data (T-RUN-02, T-RUN-03, T-RUN-06)
+    and with the data response (T-DAT-05) therefore compare each field as a set of values, not per piece of equipment.
+  - Some fields of the identifier upload are compared neither with the test data nor with the data response: the
+    category of the carried transport equipment, the type code of the transport means, the countries of carrier
+    acceptance and delivery, and the loading and unloading dates and countries of the main carriage.
   - Of the fields the registry of identifiers requires according to the technical guidance, T-DAT-03 only requires
     the mode of transport and the dangerous goods code in every upload.
   - The data set has no dangerous goods indicator, so T-DAT-05 does not compare the uploaded dangerous goods code

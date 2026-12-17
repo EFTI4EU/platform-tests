@@ -5,15 +5,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.IntStream;
 import java.util.Set;
 
 import static eu.efti.tst.core.Fixtures.DATASET;
@@ -365,29 +362,18 @@ class SubsetSchemaTest {
 
     @Test
     void loadsTheDataSetOfTheDataResponseOfFormatXmWithItsSubsetFile() {
-        Path format = Path.of("..", "formats", "xm-v1.0-beta");
-        // the irregular status codes of the file are conditional, as the format declares
-        Map<String, SubsetSchema.Status> statusByCode = new HashMap<>(Map.of("M", SubsetSchema.Status.MANDATORY,
-                "O", SubsetSchema.Status.OPTIONAL, "SI", SubsetSchema.Status.STRUCTURAL));
-        NodeList subsets = Xml.parse(format.resolve("subsets.xml")).getElementsByTagName("subset");
-        IntStream.range(0, subsets.getLength()).mapToObj(i -> ((Element) subsets.item(i)).getAttribute("status"))
-                .forEach(code -> statusByCode.putIfAbsent(code, SubsetSchema.Status.CONDITIONAL));
-        SubsetSchema.Annotations vocabulary = new SubsetSchema.Annotations("efti", "id", null, "subset", "id", "status",
-                statusByCode, format.resolve("subsets.xml"), "eFTI_ID");
+        Format format = Format.load(Path.of("..", "formats", "xm-v1.0-beta"));
         String acceptanceDate = "<SpecifiedSupplyChainConsignment xmlns='urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1' "
                 + "xmlns:ram='urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34'>"
                 + "<ram:CarrierAcceptanceDateTime>%s</ram:CarrierAcceptanceDateTime></SpecifiedSupplyChainConsignment>";
 
-        SubsetSchema schema = SubsetSchema.load(format.resolve(Path.of("xsd", "FTI010", "FTI010s.xsd")),
-                "FTI010GetCmdsResponse/SpecifiedSupplyChainConsignment", vocabulary);
-
-        assertThat(schema.subsets()).contains("AT02", "EU01", "LT05");
+        assertThat(format.subsets()).contains("AT02", "EU01", "LT05");
         // the date string has no ID: it belongs to the subsets of the carrier acceptance date with the same status
-        assertThat(schema.subsets()).allSatisfy(subset -> assertThat(schema.elementsOutside(
-                parse(acceptanceDate.formatted("<udt:DateTimeString xmlns:udt='urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34' "
-                        + "format='102'>20260915</udt:DateTimeString>")), Set.of(subset)))
+        assertThat(format.subsets()).allSatisfy(subset -> assertThat(format.elementsOutsideSubsets(
+                acceptanceDate.formatted("<udt:DateTimeString xmlns:udt='urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34' "
+                        + "format='102'>20260915</udt:DateTimeString>"), Set.of(subset)))
                 .isSubsetOf("/SpecifiedSupplyChainConsignment/CarrierAcceptanceDateTime"));
-        assertThat(schema.compositionViolations(parse(acceptanceDate.formatted("")), Set.of("AT02"), Set.of()))
+        assertThat(format.compositionViolations(acceptanceDate.formatted(""), Set.of("AT02")))
                 .contains("/SpecifiedSupplyChainConsignment/CarrierAcceptanceDateTime/DateTimeString is mandatory in [AT02] but missing");
     }
 }

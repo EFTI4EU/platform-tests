@@ -360,7 +360,8 @@ class ScenarioTest {
 
     @Test
     void unansweredFollowUpsFailTheStepAndTheCorrelationButNotTheResponseTime() {
-        List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.IGNORES_FOLLOW_UPS));
+        SimulatedPlatform platform = new SimulatedPlatform(SimulatedPlatform.Fault.IGNORES_FOLLOW_UPS);
+        List<TestCaseResult> results = results(platform);
 
         assertThat(outcomes(results)).containsEntry("T-RUN-04/DS1", Outcome.PASSED).containsEntry("T-RUN-05/DS1", Outcome.FAILED)
                 .containsEntry("T-RUN-06/DS1", Outcome.FAILED).containsEntry("T-DAT-06/DS1", Outcome.PASSED)
@@ -368,6 +369,9 @@ class ScenarioTest {
                 .containsEntry("T-ALL-02", Outcome.PASSED).containsEntry("T-ALL-04", Outcome.PASSED)
                 .containsEntry("T-NEG-08", Outcome.FAILED).containsEntry("T-ALL-03", Outcome.FAILED);
         assertThat(labels(result(results, "T-RUN-05"))).containsExactly("(a) ", "(b) ", "(c) ");
+        // the missing acknowledgements cost a single wait: no follow-up is held back until the one before it timed out
+        List<Instant> sent = followUpsOf(platform, "T-RUN-05").stream().map(followUp -> followUp.record().timestamp()).toList();
+        assertThat(Duration.between(sent.getFirst(), sent.getLast())).isLessThan(TIMEOUT);
         assertThat(details(result(results, "T-ALL-03"))).isNotEmpty()
                 .allSatisfy(detail -> assertThat(detail).startsWith("The FOLLOW_UP").endsWith("was not acknowledged within 0.3 s."));
     }

@@ -119,8 +119,7 @@ sh tst.sh onboard myplatform http://host.docker.internal:8080/domibus/services/m
   `http://domibus:8080/domibus/services/msh?domain=tstgate`. No service name (e.g. `domibus`, `mysql`) may occur
   twice on a shared network.
 - The certificate file of your access point.
-- Optional fourth argument: your platform ID as used in UILs, if it differs from the party ID. The schema allows
-  at most 17 characters for platform and gate IDs, so a longer party ID needs this argument.
+- Optional fourth argument: your platform ID as used in UILs, if it differs from the party ID.
 
 This registers your access point with the runner's access point (truststore and PMode) and creates `platforms/myplatform/`:
 
