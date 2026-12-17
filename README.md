@@ -226,8 +226,9 @@ XPaths).
   - Field lengths and code lists are only checked as far as the schema enforces them (T-DAT-01). Test runs catch
     deviating values through the round trip (T-DAT-06) where it compares them; production monitoring does not.
   - The schema has no subset annotations: `subsets.xml` holds the subset membership of the data elements according
-    to Del. Reg. (EU) 2024/2024 (taken from the annotations of `ri-v0.5`), under the subset IDs of the schema's code
-    list, which calls `LT05` what the regulation calls `LT06`.
+    to the subset map of the official schema release (`eFTI XM SubMap`), under the subset IDs of the schema's code
+    list, which calls `LT05` what the regulation calls `LT06`. The subset map states no status (mandatory, optional,
+    conditional): the statuses are those of the annotations of `ri-v0.5`.
 - **The alternative format `ri-v0.5`** has gaps of its own; they are listed in its `format.properties` and shown as
   notes in the report of a run with it.
 - **Conditional data elements are not checked directly:** the Delegated Regulation (EU) 2024/2024 states their

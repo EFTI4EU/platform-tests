@@ -3,7 +3,12 @@
   Data subsets of the eFTI data set elements (Del. Reg. (EU) 2024/2024): per data element, identified by its eFTI ID,
   the subsets it belongs to and its status there. The message schemas of this format do not hold this information; the
   IDs are those the data set schema states for its elements (eFTI_ID in xs:documentation).
+  The subsets of an element are those of the subset map of the official schema release (Semantic XML Schemas/eFTI XM
+  SubMap, eFTI_subset in xs:documentation). It states no status: the statuses are those of the annotations of ri-v0.5.
+  Where ri-v0.5 has none, an aggregate is structural (ASBIE1388 and ASBIE1389 in HU03) and eFTI198 in SK01 is
+  conditional, as in all its other subsets.
   The subset IDs are those of the code list of the message schema, which calls LT05 what the regulation calls LT06.
+  The subset map names FI03a, FI03b, and LT05 as FI03, FI04, and LT06.
 -->
 <subsets>
   <efti id="eFTI39">
@@ -84,7 +89,6 @@
     <subset id="BG03" status="C"/>
     <subset id="BG04" status="C"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="C"/>
     <subset id="CZ04" status="C"/>
     <subset id="DE02" status="C"/>
@@ -525,8 +529,6 @@
     <subset id="DK06" status="O"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="O"/>
-    <subset id="EE05b" status="O"/>
     <subset id="EE05c" status="O"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL01" status="O"/>
@@ -567,7 +569,6 @@
     <subset id="HU04" status="O"/>
     <subset id="HU05" status="O"/>
     <subset id="HU06" status="O"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE01" status="O"/>
     <subset id="IE02" status="O"/>
     <subset id="IE03" status="O"/>
@@ -684,8 +685,6 @@
     <subset id="DK06" status="O"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="O"/>
-    <subset id="EE05b" status="O"/>
     <subset id="EE05c" status="O"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL01" status="O"/>
@@ -726,7 +725,6 @@
     <subset id="HU04" status="O"/>
     <subset id="HU05" status="O"/>
     <subset id="HU06" status="O"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE01" status="O"/>
     <subset id="IE02" status="O"/>
     <subset id="IE03" status="O"/>
@@ -1381,8 +1379,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -1423,7 +1419,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -1539,8 +1534,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -1581,7 +1574,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -1697,8 +1689,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -1739,7 +1729,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -1855,8 +1844,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -1897,7 +1884,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -2013,8 +1999,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -2055,7 +2039,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -2171,8 +2154,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -2213,7 +2194,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -2329,8 +2309,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -2371,7 +2349,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -2576,8 +2553,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="M"/>
     <subset id="EE02" status="M"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="M"/>
     <subset id="EL01" status="M"/>
@@ -2618,7 +2593,6 @@
     <subset id="HU04" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="M"/>
     <subset id="IE01" status="M"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -3081,7 +3055,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -3700,7 +3673,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -3834,7 +3806,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -3968,7 +3939,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -4102,7 +4072,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -4236,7 +4205,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -4370,7 +4338,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -4504,7 +4471,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -4638,7 +4604,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL02" status="M"/>
     <subset id="EL03" status="C"/>
@@ -5029,7 +4994,6 @@
     <subset id="DK06" status="C"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="C"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL03" status="C"/>
     <subset id="EL04" status="C"/>
@@ -5163,7 +5127,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -5810,7 +5773,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -5942,7 +5904,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6074,7 +6035,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6206,7 +6166,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6338,7 +6297,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6470,7 +6428,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6602,7 +6559,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6734,7 +6690,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O"/>
     <subset id="EE02" status="O"/>
-    <subset id="EE05a" status="M"/>
     <subset id="EE05d" status="O"/>
     <subset id="EL03" status="O"/>
     <subset id="EL04" status="O"/>
@@ -6988,12 +6943,14 @@
     <subset id="SI03" status="M"/>
   </efti>
   <efti id="ASBIE1388">
+    <subset id="HU03" status="SI"/>
     <subset id="HU07" status="SI"/>
   </efti>
   <efti id="eFTI1310">
     <subset id="HU07" status="M"/>
   </efti>
   <efti id="ASBIE1389">
+    <subset id="HU03" status="SI"/>
     <subset id="HU07" status="SI"/>
   </efti>
   <efti id="eFTI1312">
@@ -7170,7 +7127,6 @@
     <subset id="EL02" status="C"/>
     <subset id="EL05" status="C"/>
     <subset id="EL07" status="O"/>
-    <subset id="EL08" status="C"/>
     <subset id="ES01" status="C"/>
     <subset id="ES02" status="C"/>
     <subset id="ES03" status="O"/>
@@ -7248,7 +7204,6 @@
     <subset id="EL02" status="C"/>
     <subset id="EL05" status="C"/>
     <subset id="EL07" status="O"/>
-    <subset id="EL08" status="C"/>
     <subset id="ES01" status="C"/>
     <subset id="ES02" status="C"/>
     <subset id="ES03" status="O"/>
@@ -8124,7 +8079,6 @@
     <subset id="EL02" status="O"/>
     <subset id="EL05" status="O"/>
     <subset id="EL07" status="O"/>
-    <subset id="EL08" status="O"/>
     <subset id="ES01" status="O"/>
     <subset id="ES02" status="C"/>
     <subset id="ES03" status="O"/>
@@ -8206,7 +8160,6 @@
     <subset id="EL02" status="C"/>
     <subset id="EL05" status="C"/>
     <subset id="EL07" status="O"/>
-    <subset id="EL08" status="C"/>
     <subset id="ES01" status="C"/>
     <subset id="ES02" status="C"/>
     <subset id="ES03" status="O"/>
@@ -9105,7 +9058,6 @@
     <subset id="BG03" status="M"/>
     <subset id="BG04" status="M"/>
     <subset id="BG09" status="M"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY02" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ03" status="M"/>
@@ -9641,6 +9593,7 @@
     <subset id="PL06" status="C"/>
     <subset id="RO06" status="C"/>
     <subset id="SE04" status="C"/>
+    <subset id="SK01" status="C"/>
     <subset id="SK02" status="C"/>
   </efti>
   <efti id="ASBIE1064">
@@ -13311,7 +13264,6 @@
     <subset id="MT02" status="O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
     <subset id="NL01" status="C/O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
     <subset id="NL02" status="C/O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
-    <subset id="NL05" status="O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
     <subset id="NL06" status="C/O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
     <subset id="PL04a" status="O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
     <subset id="PL04b" status="O/O/C/C/C/C/C/C/O/C/C/C/C/C/C"/>
@@ -13346,8 +13298,6 @@
     <subset id="BE09" status="C/C/C/C/C/C/C/O"/>
     <subset id="BE10" status="C/C/C/C/C/C/C/O"/>
     <subset id="BG05" status="C/C/C/O"/>
-    <subset id="BG06" status="C/C/C/O"/>
-    <subset id="BG07" status="C/C/C/O"/>
     <subset id="BG08" status="C/C/C/C/C/C/C/O"/>
     <subset id="CY01" status="C/C/C/O"/>
     <subset id="CZ01" status="C/C/C/O"/>
@@ -13385,7 +13335,6 @@
     <subset id="IT03a" status="C/C/C/O"/>
     <subset id="IT03b" status="C/C/C/O"/>
     <subset id="IT03c" status="C/C/C/C/C/C/C/O"/>
-    <subset id="LU04" status="C/C/C/O"/>
     <subset id="LU05" status="C/C/C/C/C/C/C/O"/>
     <subset id="LU06" status="C/C/C/O"/>
     <subset id="LV04" status="C/C/C/O"/>
@@ -14720,8 +14669,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="O/C"/>
     <subset id="EE02" status="O/C/C"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="O/C"/>
     <subset id="EL03" status="O/C"/>
@@ -14748,7 +14695,6 @@
     <subset id="HR03" status="M"/>
     <subset id="HR04" status="M"/>
     <subset id="HR05b" status="O/C/C"/>
-    <subset id="HR05a" status="O/C"/>
     <subset id="HR05c" status="O/C"/>
     <subset id="HU01" status="M"/>
     <subset id="HU02" status="O/C"/>
@@ -14756,7 +14702,6 @@
     <subset id="HU04" status="O/C/C"/>
     <subset id="HU05" status="O/C"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE01" status="C"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -14871,7 +14816,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="M"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL03" status="C"/>
@@ -14909,7 +14853,6 @@
     <subset id="HU04" status="C"/>
     <subset id="HU05" status="C"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE01" status="C"/>
     <subset id="IE02" status="M"/>
     <subset id="IE03" status="M"/>
@@ -15194,7 +15137,6 @@
     <subset id="HR05b" status="C"/>
     <subset id="HU04" status="C"/>
     <subset id="HU06" status="O"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE02" status="O"/>
     <subset id="IE06" status="C"/>
     <subset id="IT01" status="O"/>
@@ -16936,7 +16878,6 @@
     <subset id="HU04" status="C/M"/>
     <subset id="HU05" status="C/M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE02" status="M"/>
     <subset id="IE05" status="C/M"/>
     <subset id="IE06" status="C/M"/>
@@ -17038,7 +16979,6 @@
     <subset id="HU04" status="O/C/C"/>
     <subset id="HU05" status="O/C/C"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE02" status="M"/>
     <subset id="IE05" status="O/C/C"/>
     <subset id="IE06" status="O/C/C"/>
@@ -17270,7 +17210,6 @@
     <subset id="HU03" status="O"/>
     <subset id="HU05" status="O"/>
     <subset id="HU06" status="O"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE02" status="O"/>
     <subset id="IE05" status="O"/>
     <subset id="IT01" status="O"/>
@@ -18364,7 +18303,6 @@
     <subset id="FI03a" status="C/C/C/C/C/C/C"/>
     <subset id="FI03b" status="C/C/C/C/C/C/C/C"/>
     <subset id="HR05b" status="C/C/C/C/C/C/C/C"/>
-    <subset id="HR05a" status="C/C/C/C/C/C/C"/>
     <subset id="HR05c" status="C/C/C/C/C/C/C"/>
     <subset id="HU02" status="C/C/C/C/C/C/C"/>
     <subset id="HU03" status="C/C/C/C/C/C/C"/>
@@ -19177,7 +19115,6 @@
     <subset id="BG06" status="M"/>
     <subset id="BG08" status="M"/>
     <subset id="BG09" status="M"/>
-    <subset id="BG10a" status="M"/>
     <subset id="BG10b" status="O"/>
     <subset id="CY01" status="M"/>
     <subset id="CY03" status="M"/>
@@ -19205,7 +19142,6 @@
     <subset id="HU03" status="M"/>
     <subset id="HU05" status="M"/>
     <subset id="HU06" status="M"/>
-    <subset id="HU07" status="O"/>
     <subset id="IE02" status="M"/>
     <subset id="IE05" status="M"/>
     <subset id="IT01" status="M"/>
@@ -19309,7 +19245,6 @@
     <subset id="BE03a" status="SI"/>
     <subset id="BE10" status="SI"/>
     <subset id="BG09" status="SI"/>
-    <subset id="BG10a" status="SI"/>
     <subset id="CY03" status="SI"/>
     <subset id="CZ04" status="SI"/>
     <subset id="DK01" status="SI"/>
@@ -19396,7 +19331,6 @@
     <subset id="BE03a" status="SI"/>
     <subset id="BE10" status="SI"/>
     <subset id="BG09" status="SI"/>
-    <subset id="BG10a" status="SI"/>
     <subset id="CY03" status="SI"/>
     <subset id="CZ04" status="SI"/>
     <subset id="DK01" status="SI"/>
@@ -19474,7 +19408,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="O"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="C"/>
     <subset id="CY03" status="C"/>
     <subset id="CZ04" status="C"/>
     <subset id="DK01" status="C"/>
@@ -19515,7 +19448,6 @@
     <subset id="BE03a" status="SI"/>
     <subset id="BE10" status="SI"/>
     <subset id="BG09" status="SI"/>
-    <subset id="BG10a" status="SI"/>
     <subset id="CY03" status="SI"/>
     <subset id="CZ04" status="SI"/>
     <subset id="EE05a" status="SI"/>
@@ -19543,7 +19475,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19571,7 +19502,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19599,7 +19529,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19627,7 +19556,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19655,7 +19583,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19683,7 +19610,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19710,7 +19636,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19738,7 +19663,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19765,7 +19689,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -19980,7 +19903,6 @@
     <subset id="BE03a" status="SI"/>
     <subset id="BE10" status="SI"/>
     <subset id="BG09" status="SI"/>
-    <subset id="BG10a" status="SI"/>
     <subset id="CY03" status="SI"/>
     <subset id="CZ04" status="SI"/>
     <subset id="DK01" status="SI"/>
@@ -20058,7 +19980,6 @@
     <subset id="BE03a" status="SI"/>
     <subset id="BE10" status="SI"/>
     <subset id="BG09" status="SI"/>
-    <subset id="BG10a" status="SI"/>
     <subset id="CY03" status="SI"/>
     <subset id="CZ04" status="SI"/>
     <subset id="DK01" status="SI"/>
@@ -20098,7 +20019,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="O"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="C"/>
     <subset id="CZ04" status="O"/>
     <subset id="DK01" status="C"/>
@@ -20133,7 +20053,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="O"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="C"/>
     <subset id="CY03" status="C"/>
     <subset id="CZ04" status="C"/>
     <subset id="DK01" status="C"/>
@@ -20172,7 +20091,6 @@
     <subset id="BE03a" status="SI"/>
     <subset id="BE10" status="SI"/>
     <subset id="BG09" status="SI"/>
-    <subset id="BG10a" status="SI"/>
     <subset id="CY03" status="SI"/>
     <subset id="CZ04" status="SI"/>
     <subset id="EE05a" status="SI"/>
@@ -20198,7 +20116,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20224,7 +20141,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20250,7 +20166,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20276,7 +20191,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20302,7 +20216,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20328,7 +20241,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20354,15 +20266,10 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
     <subset id="EU02" status="C"/>
-    <subset id="FR01a" status="M"/>
-    <subset id="FR02a" status="M"/>
-    <subset id="FR02b" status="M"/>
-    <subset id="FR02c" status="M"/>
     <subset id="HU01" status="M"/>
     <subset id="LT03b" status="M"/>
     <subset id="LU01" status="M"/>
@@ -20380,7 +20287,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20404,7 +20310,6 @@
     <subset id="BE03a" status="C"/>
     <subset id="BE10" status="M"/>
     <subset id="BG09" status="C"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY03" status="M"/>
     <subset id="CZ04" status="M"/>
     <subset id="EE05a" status="M"/>
@@ -20547,7 +20452,6 @@
     <subset id="LU01" status="SI"/>
     <subset id="LV02" status="SI"/>
     <subset id="MT01b" status="SI"/>
-    <subset id="PL02" status="SI"/>
     <subset id="PT01" status="SI"/>
     <subset id="RO02a" status="SI"/>
     <subset id="SE06" status="SI"/>
@@ -20841,7 +20745,6 @@
     <subset id="BG07" status="C"/>
     <subset id="BG08" status="C/C"/>
     <subset id="BG09" status="O"/>
-    <subset id="BG10a" status="M"/>
     <subset id="CY01" status="C"/>
     <subset id="CY03" status="O"/>
     <subset id="CZ01" status="C"/>
@@ -20860,8 +20763,6 @@
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
     <subset id="EE02" status="C"/>
-    <subset id="EE05a" status="M"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="O"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL01" status="O"/>
@@ -20899,7 +20800,6 @@
     <subset id="HU04" status="C"/>
     <subset id="HU05" status="C"/>
     <subset id="HU06" status="O"/>
-    <subset id="HU07" status="C"/>
     <subset id="IE01" status="O"/>
     <subset id="IE02" status="O"/>
     <subset id="IE03" status="M"/>
@@ -21000,7 +20900,6 @@
     <subset id="DK03" status="SI"/>
     <subset id="DK06" status="SI"/>
     <subset id="EE01" status="SI"/>
-    <subset id="EE05b" status="SI"/>
     <subset id="EE05c" status="SI"/>
     <subset id="EE05d" status="SI"/>
     <subset id="EL01" status="SI"/>
@@ -21031,7 +20930,6 @@
     <subset id="HU03" status="SI"/>
     <subset id="HU05" status="SI"/>
     <subset id="HU06" status="SI"/>
-    <subset id="HU07" status="SI"/>
     <subset id="IE01" status="SI"/>
     <subset id="IE02" status="SI"/>
     <subset id="IE03" status="SI"/>
@@ -21110,7 +21008,6 @@
     <subset id="DK03" status="C"/>
     <subset id="DK06" status="M"/>
     <subset id="EE01" status="C"/>
-    <subset id="EE05b" status="M"/>
     <subset id="EE05c" status="O"/>
     <subset id="EE05d" status="C"/>
     <subset id="EL01" status="O"/>
@@ -21141,7 +21038,6 @@
     <subset id="HU03" status="C"/>
     <subset id="HU05" status="C"/>
     <subset id="HU06" status="O"/>
-    <subset id="HU07" status="C"/>
     <subset id="IE01" status="O"/>
     <subset id="IE02" status="O"/>
     <subset id="IE03" status="M"/>
@@ -22112,7 +22008,6 @@
     <subset id="EE05c" status="O"/>
     <subset id="EL05" status="M"/>
     <subset id="EL07" status="C"/>
-    <subset id="EL08" status="M"/>
     <subset id="ES01" status="M"/>
     <subset id="ES02" status="O"/>
     <subset id="ES03" status="C"/>

@@ -178,7 +178,7 @@
   <xs:simpleType name="token_2">
     <xs:restriction base="xs:token">
       <xs:minLength value="1"/>
-      <xs:maxLength value="36"/>
+      <xs:maxLength value="17"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="token_3">
