@@ -13,12 +13,17 @@ import eu.efti.tst.runner.NegativeCases.Probe;
 import eu.efti.tst.runner.RunEvidence.DatasetRun;
 import eu.efti.tst.runner.StepChecks.Expectation;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +42,7 @@ final class Scenario {
     static final String FOREIGN_PLATFORM_ID = "TEST-FOREIGN-PLAT";
     private static final int OPERATOR_STEPS = 4;
     private static final String OPERATOR_GUIDE = "testdata/README.md";
+    private static final String ATTACHMENT = "follow-up-attachment.pdf";
 
     private final GateEngine engine;
     private final Operator operator;
@@ -45,6 +51,7 @@ final class Scenario {
     private final Duration operatorLimit;
     private final ConformanceContext context;
     private final String followUpText;
+    private final String attachment;
     // These lists are also read by the shutdown hook that reports an interrupted run.
     private final List<TestCaseResult> stepsSoFar = new CopyOnWriteArrayList<>();
     private final List<DatasetRun> finishedRuns = new CopyOnWriteArrayList<>();
@@ -66,6 +73,7 @@ final class Scenario {
         this.operatorLimit = operatorLimit;
         this.context = engine.context();
         this.followUpText = followUpText(engine.format().maxFollowUpTextLength());
+        this.attachment = Base64.getEncoder().encodeToString(attachment());
     }
 
     /**
@@ -76,6 +84,15 @@ final class Scenario {
         String text = "Test follow-up communication of the zuständige Behörde (competent authority), filled to the maximum length of " + length
                 + " characters: ";
         return (text + "0123456789".repeat(length / 10 + 1)).substring(0, length);
+    }
+
+    /** The PDF document attached to the follow-ups of T-RUN-05. */
+    static byte[] attachment() {
+        try (InputStream in = Objects.requireNonNull(Scenario.class.getResourceAsStream(ATTACHMENT), ATTACHMENT)) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** The results of the lifecycle steps determined so far, for the report of a run that stopped. */
@@ -111,7 +128,7 @@ final class Scenario {
     private ParsedMessage followUp(String testCaseId, String template, String gateId, String platformId, String datasetId,
                                    String referencedRequestId) {
         return engine.request(testCaseId, template, Map.of("requestId", newRequestId(), "referencedRequestId", referencedRequestId,
-                "gateId", gateId, "platformId", platformId, "datasetId", datasetId, "message", followUpText));
+                "gateId", gateId, "platformId", platformId, "datasetId", datasetId, "message", followUpText, "attachment", attachment));
     }
 
     /** The identifier upload of an operator step, the step's findings on it and notes on how it came. */
@@ -289,15 +306,27 @@ final class Scenario {
             return record(TestCaseIds.RUN_04, failures, notes);
         }
 
-        boolean followUpOnRequest() {
-            ParsedMessage request = followUp(TestCaseIds.RUN_05, "follow-up", context.gateId(), context.platformId(), datasetId, lodgedRequestId);
-            String label = "(a) follow-up with a text of " + followUpText.length() + " characters";
+        /** Sends a follow-up on the data request of T-RUN-04 and checks its acknowledgement. */
+        List<Finding> acknowledgedFollowUp(String template, String label) {
+            ParsedMessage request = followUp(TestCaseIds.RUN_05, template, context.gateId(), context.platformId(), datasetId, lodgedRequestId);
             // Paired by its AS4 RefToMessageId, which is what distinguishes acknowledgements of follow-ups referring to
             // the same data request.
             Optional<ParsedMessage> ack = engine.awaitResponse(request);
             List<Finding> failures = new ArrayList<>(StepChecks.verify(TestCaseIds.RUN_05, label, Expectation.SUCCESS, request,
                     ack.stream().toList(), Optional.empty()));
             failures.addAll(StepChecks.echoesDataRequest(TestCaseIds.RUN_05, label, lodgedRequestId, ack));
+            return failures;
+        }
+
+        boolean followUpOnRequest() {
+            String withText = "follow-up with a text of " + followUpText.length() + " characters";
+            List<Map.Entry<String, String>> followUps = List.of(Map.entry("follow-up", "(a) " + withText),
+                    Map.entry("follow-up-with-attachment", "(b) " + withText + " and an attached PDF"),
+                    Map.entry("follow-up-attachment-only", "(c) follow-up with an attached PDF only"));
+            List<Finding> failures = followUps.stream()
+                    .limit(engine.format().hasTemplate("follow-up-with-attachment") ? followUps.size() : 1)
+                    .flatMap(followUp -> acknowledgedFollowUp(followUp.getKey(), followUp.getValue()).stream())
+                    .toList();
             return record(TestCaseIds.RUN_05, failures, List.of());
         }
 

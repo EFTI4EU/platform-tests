@@ -40,9 +40,10 @@ import java.util.function.Supplier;
  *   <li>T-ALL-03: each data request and follow-up is answered at most once (see {@link MessageHistory} for the
  *       pairing), a response refers to the request it answers by its AS4 RefToMessageId (eFTI technical guidance,
  *       Annex 1, ch. 3) and echoes its request ID (a response to a request without request ID may carry any or none),
- *       the platform sends no unsolicited responses and no message kinds it is not supposed to send, and its AS4
- *       message IDs and the request IDs of its identifier uploads (the closest equivalent of the message instance ID
- *       eFTI1 in this format; AS4 message IDs are deduplicated by the access point) are unique. A follow-up that is
+ *       the platform sends no unsolicited responses and no message kinds it is not supposed to send, its AS4 message
+ *       IDs and the request IDs of its identifier uploads are unique (AS4 message IDs are deduplicated by the access
+ *       point), and, if the format has a message instance ID (eFTI1), no message of the platform reuses that of an
+ *       earlier message of either side (compared case-insensitively, as it is a UUID). A follow-up that is
  *       not acknowledged within the timeout is reported by {@link #checkOverdue} (TGD 2, 6.2 pairs every follow-up
  *       with an acknowledgement).</li>
  *   <li>T-ALL-04: responses arrive within the timeout (TGD 1, 4.2 sets it for data requests, the test applies it to
@@ -131,6 +132,8 @@ public final class ConformanceChecks {
         List<Finding> findings = new ArrayList<>();
         Optional.ofNullable(message.record().as4MessageId()).filter(history::isPlatformAs4MessageIdUsed).ifPresent(id ->
                 findings.add(finding(CORRELATION, message.record(), "The AS4 message ID " + id + " was already used.")));
+        message.messageId().filter(history::isMessageIdUsed).ifPresent(id -> findings.add(finding(CORRELATION,
+                message.record(), "The message instance ID " + id + " was already used by an earlier message.")));
         if (message.kind() == MessageKind.IDENTIFIER_UPLOAD) {
             message.requestId().filter(history::isUploadRequestIdUsed).ifPresent(id -> findings.add(finding(CORRELATION,
                     message.record(), "The request ID " + id + " was already used by an earlier identifier upload.")));

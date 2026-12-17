@@ -113,14 +113,17 @@ class ResultsTest {
 
     @Test
     void stoppedRunStatesWhatTheFormatCannotEvaluate() {
-        RunEvidence evidence = new RunEvidence(List.of(run(List.of(passed("T-RUN-05")), List.of())), List.of(), List.of(),
-                List.of(), List.of(), Map.of(), history, 0);
-        TestCaseResult unfinished = new TestCaseResult("T-RUN-05", "DS2", Outcome.PASSED, null, List.of());
+        ReceivedMessage upload = receive(fromPlatform(Fixtures.identifierUpload(DATASET_ID, DS1_CORRECTED), T0));
+        RunEvidence evidence = new RunEvidence(List.of(run(List.of(), List.of())), List.of(), List.of(), List.of(upload),
+                List.of(), Map.of(), history, 0);
 
-        List<TestCaseResult> results = Results.stopped(CATALOGUE, evidence, List.of("DS2"), List.of(unfinished));
+        List<TestCaseResult> results = Results.stopped(CATALOGUE, evidence, List.of("DS2"), List.of());
 
-        assertThat(results).filteredOn(result -> result.testCaseId().equals("T-RUN-05")).extracting(TestCaseResult::note)
-                .containsExactly(FORMAT.limitation("T-RUN-05").orElseThrow(), FORMAT.limitation("T-RUN-05").orElseThrow());
+        // the data set the run did not reach claims no check, so it states no limitation either
+        assertThat(results).filteredOn(result -> result.testCaseId().equals("T-DAT-01"))
+                .extracting(TestCaseResult::datasetKey, TestCaseResult::note)
+                .containsExactly(tuple("DS1", FORMAT.limitation("T-DAT-01").orElseThrow()),
+                        tuple("DS2", "not executed: the run was stopped"));
     }
 
     @Test

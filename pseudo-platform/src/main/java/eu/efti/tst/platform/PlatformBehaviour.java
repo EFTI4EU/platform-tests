@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -77,8 +78,10 @@ public final class PlatformBehaviour {
     public List<String> validateDataset(String datasetXml) {
         // The format validates messages only, so the data set is validated as the content of a data response.
         String requestId = UUID.randomUUID().toString();
-        String marked = format.render("data-response-success", Map.of("requestId", requestId, "dataset", DATASET_MARKER));
-        String rendered = format.render("data-response-success", Map.of("requestId", requestId, "dataset", datasetXml));
+        Function<String, String> response = dataset -> format.render("data-response-success", Map.of("requestId",
+                requestId, "gateId", "gate", "platformId", "platform", "datasetId", requestId, "dataset", dataset));
+        String marked = response.apply(DATASET_MARKER);
+        String rendered = response.apply(datasetXml);
         // Rendering drops the data set's XML declaration with any whitespace before it, so these lines are added back.
         long droppedLines = newlines(datasetXml) - (newlines(rendered) - newlines(marked));
         long lineOffset = newlines(marked.substring(0, marked.indexOf(DATASET_MARKER))) - droppedLines;
@@ -137,22 +140,28 @@ public final class PlatformBehaviour {
      * answered, nor are requests lacking the data set, gate or platform ID. A request without request ID and a message
      * that is not of the format are answered with an error under a new request ID (a format may require one), which the
      * gate pairs by its AS4 RefToMessageId; as the kind of such a message is unknown, its error is a data response.
+     * Where the format provides for it, success responses carry the given gate and platform ID (never those of the
+     * request) and the ID of the data set held.
      *
-     * @param dataSets data sets by ID
-     * @param messages the messages exchanged so far, in which a follow-up must find the data request it refers to
+     * @param gateId     gate identifier of the platform's own gate
+     * @param platformId the platform's own platform identifier
+     * @param dataSets   data sets by ID
+     * @param messages   the messages exchanged so far, in which a follow-up must find the data request it refers to
      */
-    public Optional<String> answer(ParsedMessage message, Map<String, DataSet> dataSets, List<ParsedMessage> messages,
-                                   FaultToggles toggles) {
+    public Optional<String> answer(ParsedMessage message, String gateId, String platformId, Map<String, DataSet> dataSets,
+                                   List<ParsedMessage> messages, FaultToggles toggles) {
         return switch (message.kind()) {
             case DATA_REQUEST -> toggles.ignoreDataRequests()
                     ? Optional.empty()
                     : answer(message, "data-response", dataSets, messages,
-                            (requestId, dataSet) -> Map.of("requestId", requestId, "dataset",
+                            (requestId, dataSet) -> Map.of("requestId", requestId, "gateId", gateId,
+                                    "platformId", platformId, "datasetId", dataSet.id(), "dataset",
                                     toggles.ignoreSubsetFilter()
                                             ? dataSet.xml()
                                             : format.filterBySubsets(dataSet.xml(), message.subsetIds())));
             case FOLLOW_UP -> answer(message, "follow-up-ack", dataSets, messages,
-                    (requestId, dataSet) -> Map.of("requestId", requestId));
+                    (requestId, dataSet) -> Map.of("requestId", requestId, "gateId", gateId, "platformId", platformId,
+                            "datasetId", dataSet.id()));
             case UNKNOWN -> Optional.of(error("data-response", UUID.randomUUID().toString(), format.invalidRequestStatus(),
                     "Not a message of format " + format.version()));
             default -> Optional.empty();

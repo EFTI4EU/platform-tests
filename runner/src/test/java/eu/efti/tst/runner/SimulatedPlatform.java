@@ -19,9 +19,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static eu.efti.tst.runner.Fixtures.FORMAT;
+import static eu.efti.tst.runner.Fixtures.GATE;
 import static eu.efti.tst.runner.Fixtures.GATE_PARTY;
 import static eu.efti.tst.runner.Fixtures.PLATFORM;
 import static eu.efti.tst.runner.Fixtures.PLATFORM_PARTY;
@@ -46,6 +48,8 @@ final class SimulatedPlatform implements Transport, Operator {
         ACCEPTS_EVERYTHING,
         /** Follow-ups are never acknowledged. */
         IGNORES_FOLLOW_UPS,
+        /** Follow-ups without text (an attachment only) are rejected as invalid. */
+        REJECTS_FOLLOW_UPS_WITHOUT_TEXT,
         /** Data requests are answered with all subsets of the data set, whatever subsets were requested. */
         IGNORES_SUBSETS,
         /** The draft is registered at the gate with an identifier upload on creation. */
@@ -78,7 +82,7 @@ final class SimulatedPlatform implements Transport, Operator {
         SILENT_REJECTIONS,
         /** Error responses carry a blank description. */
         BLANK_ERROR_DESCRIPTIONS,
-        /** Success responses carry the UIL of the request, including foreign identifiers. */
+        /** Success responses carry the gate and platform ID of the request instead of the platform's own ones. */
         ECHOES_UIL,
         /**
          * Acknowledgements echo another request ID than the one of the referenced data request: the follow-up's own one
@@ -240,11 +244,14 @@ final class SimulatedPlatform implements Transport, Operator {
         if (target.get().delivered && request.kind() == MessageKind.DATA_REQUEST && faults.contains(Fault.REJECTS_AFTER_DELIVERY)) {
             return Optional.of(new Rejection(FORMAT.notFoundStatus(), "The transport has ended."));
         }
+        if (request.kind() == MessageKind.FOLLOW_UP && request.message().isEmpty() && faults.contains(Fault.REJECTS_FOLLOW_UPS_WITHOUT_TEXT)) {
+            return Optional.of(new Rejection(FORMAT.invalidRequestStatus(), "The follow-up has no text."));
+        }
         return Optional.empty();
     }
 
-    private String dataResponse(ParsedMessage request, String requestId) {
-        Held target = heldFor(request).orElseGet(this::current);
+    /** The data set of the data response, filtered as the faults say. */
+    private String responseDataset(ParsedMessage request, Held target) {
         String dataset = faults.contains(Fault.OMITS_TRANSPORT_MEANS_ID)
                 ? Fixtures.without(target.xml, target.plan.config().transportMeansCorrected())
                 : faults.contains(Fault.OMITS_ACTUAL_DELIVERY_DATE) && target.delivered
@@ -255,16 +262,25 @@ final class SimulatedPlatform implements Transport, Operator {
                 .replaceAll("<ram:CountryID>([^<]*)</ram:CountryID>", "<ram:CountryID>\n  $1 </ram:CountryID>")
                 .replace(">M\u00FCnchen<", ">Mu\u0308nchen<")
                 : dataset;
-        return faults.contains(Fault.DOES_NOT_FILTER) ? FORMAT.render("data-response-success", Map.of("requestId", requestId, "dataset", notated))
-                : Fixtures.dataResponse(requestId, notated, faults.contains(Fault.IGNORES_SUBSETS) || request.subsetIds().isEmpty()
+        return faults.contains(Fault.DOES_NOT_FILTER) ? notated
+                : FORMAT.filterBySubsets(notated, faults.contains(Fault.IGNORES_SUBSETS) || request.subsetIds().isEmpty()
                 ? target.plan.subsets() : request.subsetIds());
     }
 
+    /** A success response for the data set held, with the given template-specific values. */
+    private String success(String template, ParsedMessage request, String requestId, Held target, Map<String, String> values) {
+        boolean echoes = faults.contains(Fault.ECHOES_UIL);
+        Map<String, String> all = new HashMap<>(values);
+        all.putAll(Map.of("requestId", requestId, "gateId", echoes ? request.gateId().orElseThrow() : GATE,
+                "platformId", echoes ? request.platformId().orElseThrow() : PLATFORM, "datasetId", target.id));
+        return FORMAT.render(template, all);
+    }
+
     private String success(ParsedMessage request, String requestId) {
-        String payload = request.kind() == MessageKind.FOLLOW_UP
-                ? FORMAT.render("follow-up-ack-success", Map.of("requestId", requestId))
-                : dataResponse(request, requestId);
-        return faults.contains(Fault.ECHOES_UIL) ? Fixtures.withUilOf(request, payload) : payload;
+        Held target = heldFor(request).orElseGet(this::current);
+        return request.kind() == MessageKind.FOLLOW_UP
+                ? success("follow-up-ack-success", request, requestId, target, Map.of())
+                : success("data-response-success", request, requestId, target, Map.of("dataset", responseDataset(request, target)));
     }
 
     private void answer(ParsedMessage request) {
@@ -291,14 +307,15 @@ final class SimulatedPlatform implements Transport, Operator {
             return;
         }
         String prefix = kind == MessageKind.DATA_REQUEST ? "data-response" : "follow-up-ack";
-        String payload = rejection.map(error -> FORMAT.render(prefix + "-error", error.values(requestId)))
+        Supplier<String> payload = () -> rejection.map(error -> FORMAT.render(prefix + "-error", error.values(requestId)))
                 .orElseGet(() -> success(request, requestId));
-        respond(request, payload);
+        respond(request, payload.get());
         if (faults.contains(Fault.ANSWERS_AGAIN_AFTER_DELIVERY) && current().delivered && request.kind() == MessageKind.DATA_REQUEST) {
-            respond(request, payload, SECOND_RESPONSE_DELAY);
+            respond(request, payload.get(), SECOND_RESPONSE_DELAY);
         }
         if (!active && faults.contains(Fault.ANSWERS_DRAFT_AGAIN_WITH_DATA)) {
-            respond(request, Fixtures.dataResponse(requestId, current().xml, request.subsetIds()));
+            respond(request, success("data-response-success", request, requestId, current(),
+                    Map.of("dataset", FORMAT.filterBySubsets(current().xml, request.subsetIds()))));
         }
     }
 

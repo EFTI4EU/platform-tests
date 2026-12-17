@@ -18,10 +18,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,6 +45,7 @@ class FormatContractTest {
     private static final Pattern STATEMENT = Pattern.compile("\\s*<(\\w+:)?(?i:c)onfirmedDocumentAuthentication>\\s*"
             + "<(\\w+:)?(?i:s)tatementCode>[^<]*</(\\w+:)?(?i:s)tatementCode>\\s*</(\\w+:)?(?i:c)onfirmedDocumentAuthentication>");
     private static final Map<Path, Format> LOADED = new ConcurrentHashMap<>();
+    private static final List<String> ATTACHMENT_TEMPLATES = List.of("follow-up-with-attachment", "follow-up-attachment-only");
     private static final Map<String, MessageKind> REGULAR_TEMPLATES = Map.of(
             "data-request", MessageKind.DATA_REQUEST, "follow-up", MessageKind.FOLLOW_UP,
             "upload-status-success", MessageKind.UPLOAD_STATUS, "upload-status-error", MessageKind.UPLOAD_STATUS,
@@ -70,6 +73,10 @@ class FormatContractTest {
     /** The formats whose subset annotations come from a file instead of the XSD. */
     static Stream<Path> formatsWithAnnotationFile() throws IOException {
         return formats().filter(dir -> properties(dir).containsKey("annotation.file"));
+    }
+
+    static Stream<Path> formatsWithMessageId() throws IOException {
+        return formats().filter(dir -> properties(dir).containsKey("field.messageId"));
     }
 
     private static List<Path> testDataFiles(Path formatDir) {
@@ -205,6 +212,15 @@ class FormatContractTest {
         return LOADED.computeIfAbsent(dir, Format::load);
     }
 
+    static Stream<Path> formatsWithAttachments() throws IOException {
+        return formats().filter(dir -> ATTACHMENT_TEMPLATES.stream().anyMatch(format(dir)::hasTemplate));
+    }
+
+    private static String dataResponse(Format format, String dataset) {
+        return format.render("data-response-success", Map.of("requestId", "req-1", "gateId", Fixtures.GATE,
+                "platformId", Fixtures.PLATFORM, "datasetId", Fixtures.DATASET_ID, "dataset", dataset));
+    }
+
     private static Map<String, String> allValues(Path dir) {
         Format format = format(dir);
         Path testData = testDataFiles(dir).getFirst();
@@ -215,6 +231,7 @@ class FormatContractTest {
                 Map.entry("datasetId", Fixtures.DATASET_ID),
                 Map.entry("subsetIds", String.join(" ", subsetsOf(dir, testData))),
                 Map.entry("message", "Please check"), Map.entry("status", format.notFoundStatus()),
+                Map.entry("attachment", Base64.getEncoder().encodeToString("%PDF-1.4 attachment".getBytes())),
                 Map.entry("description", "Not found"), Map.entry("dataset", dataset),
                 Map.entry("identifiers", format.deriveIdentifiers(dataset)));
     }
@@ -234,6 +251,44 @@ class FormatContractTest {
             assertThat(parse(format, xml).kind()).as(template).isEqualTo(kind);
             assertThat(format.validateSchema(xml)).as(template).isEmpty();
             assertThat(format.validateRules(xml)).as(template).isEmpty();
+        });
+    }
+
+    @ParameterizedTest
+    @MethodSource("formatsWithAttachments")
+    void attachmentTemplatesRenderValidFollowUpsWithTheReferencesOfTheRegularOne(Path dir) {
+        Format format = format(dir);
+        Map<String, String> values = allValues(dir);
+        ParsedMessage regular = parse(format, format.render("follow-up", values));
+
+        // rendering fails if the format provides only one of them
+        Map<String, ParsedMessage> followUps = ATTACHMENT_TEMPLATES.stream()
+                .collect(Collectors.toMap(template -> template, template -> parse(format, format.render(template, values))));
+
+        followUps.forEach((template, message) -> {
+            String xml = message.record().payload();
+            assertThat(message.kind()).as(template).isEqualTo(MessageKind.FOLLOW_UP);
+            assertThat(format.validateSchema(xml)).as(template).isEmpty();
+            assertThat(format.validateRules(xml)).as(template).isEmpty();
+            assertThat(xml).as(template).contains(values.get("attachment"));
+            assertThat(List.of(message.requestId(), message.referencedRequestId(), message.gateId(), message.platformId(),
+                    message.datasetId())).as(template).containsExactly(regular.requestId(), regular.referencedRequestId(),
+                    regular.gateId(), regular.platformId(), regular.datasetId());
+        });
+        assertThat(followUps.get("follow-up-with-attachment").message()).isEqualTo(regular.message()).isPresent();
+        assertThat(followUps.get("follow-up-attachment-only").message()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("formatsWithMessageId")
+    void regularAndAttachmentTemplatesCarryANewMessageInstanceIdPerRendering(Path dir) {
+        Format format = format(dir);
+        Map<String, String> values = allValues(dir);
+
+        Stream.concat(REGULAR_TEMPLATES.keySet().stream(), ATTACHMENT_TEMPLATES.stream().filter(format::hasTemplate)).forEach(template -> {
+            Optional<String> messageId = parse(format, format.render(template, values)).messageId();
+            assertThat(messageId).as(template).isPresent();
+            assertThat(parse(format, format.render(template, values)).messageId()).as(template).isNotEqualTo(messageId);
         });
     }
 
@@ -361,10 +416,9 @@ class FormatContractTest {
         Format format = format(dir);
         String dataset = Fixtures.read(file);
         String filtered = format.filterBySubsets(dataset, subsets);
-        String response = format.render("data-response-success", Map.of("requestId", "req-1", "dataset", filtered));
+        String response = dataResponse(format, filtered);
 
-        assertThat(format.validateSchema(format.render("data-response-success", Map.of("requestId", "req-1",
-                "dataset", dataset)))).isEmpty();
+        assertThat(format.validateSchema(dataResponse(format, dataset))).isEmpty();
         assertThat(format.validateSchema(response)).isEmpty();
         assertThat(format.validateRules(response)).isEmpty();
         assertThat(format.compositionViolations(filtered, subsets)).isEmpty();
@@ -379,8 +433,7 @@ class FormatContractTest {
         String filtered = format.filterBySubsets(STATEMENT.matcher(dataset).replaceAll(""), subsets);
 
         assertThat(STATEMENT_CODE.matcher(filtered).find()).isFalse();
-        assertThat(format.validateSchema(format.render("data-response-success", Map.of("requestId", "req-1",
-                "dataset", filtered)))).isEmpty();
+        assertThat(format.validateSchema(dataResponse(format, filtered))).isEmpty();
         assertThat(format.compositionViolations(filtered, subsets)).isEmpty();
         assertThat(format.roundTrip(dataset, filtered, subsets).differences()).isEmpty();
     }

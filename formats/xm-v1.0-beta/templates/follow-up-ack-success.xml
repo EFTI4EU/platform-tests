@@ -19,4 +19,11 @@
       <ram:ID schemeID="RFC 9562-4">{{requestId}}</ram:ID>
     </ram:RequestedSpecifiedQuery>
   </ExchangedDocument>
+  <EFTIIDInformation>
+    <ram:UniqueIDSetUniqueIDSet>
+      <ram:GateID>{{gateId}}</ram:GateID>
+      <ram:PlatformID>{{platformId}}</ram:PlatformID>
+      <ram:DatasetID schemeID="RFC 9562-4">{{datasetId}}</ram:DatasetID>
+    </ram:UniqueIDSetUniqueIDSet>
+  </EFTIIDInformation>
 </FTI030LodgeFollowUpCommResponse>

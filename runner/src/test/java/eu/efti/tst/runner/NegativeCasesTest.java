@@ -24,11 +24,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NegativeCasesTest {
 
-    /** An error response that echoes no request ID. */
-    private static final String NO_REQUEST_ID_RESPONSE = FORMAT.render("data-response-error",
-            Map.of("requestId", "", "status", FORMAT.invalidRequestStatus(), "description", "no request ID"));
-
     private final MessageHistory history = new MessageHistory(FORMAT);
+
+    /** An error response that echoes no request ID, with a message instance ID of its own. */
+    private static String noRequestIdResponse() {
+        return FORMAT.render("data-response-error",
+                Map.of("requestId", "", "status", FORMAT.invalidRequestStatus(), "description", "no request ID"));
+    }
 
     private CheckedMessage exchange(MessageRecord record) {
         return Fixtures.exchange(history, record);
@@ -76,18 +78,18 @@ class NegativeCasesTest {
         // a follow-up without its own request ID that still names the data request can be acknowledged correlatably
         ParsedMessage followUp = sent(render("follow-up", "g", "p"));
         ParsedMessage withoutOwnRequestId = new ParsedMessage(followUp.record(), followUp.kind(), followUp.malformation(),
-                Optional.empty(), followUp.referencedRequestId(), followUp.gateId(), followUp.platformId(), followUp.datasetId(),
-                followUp.status(), followUp.success(), followUp.description(), followUp.message(), followUp.subsetIds(),
-                followUp.dataset(), followUp.identifiers());
+                followUp.messageId(), Optional.empty(), followUp.referencedRequestId(), followUp.gateId(), followUp.platformId(),
+                followUp.datasetId(), followUp.status(), followUp.success(), followUp.description(), followUp.message(),
+                followUp.subsetIds(), followUp.dataset(), followUp.identifiers());
         assertThat(NegativeCases.forMalformed(withoutOwnRequestId, FORMAT)).isEqualTo(Expectation.ERROR);
     }
 
     @Test
     void responseReferringToAProbeWithoutRequestIdIsItsResponseWithoutCorrelationFinding() {
-        exchange(fromPlatform(NO_REQUEST_ID_RESPONSE, T0));
+        exchange(fromPlatform(noRequestIdResponse(), T0));
         Probe probe = missingRequestIdProbe();
 
-        CheckedMessage response = answer(probe.request(), NO_REQUEST_ID_RESPONSE);
+        CheckedMessage response = answer(probe.request(), noRequestIdResponse());
 
         assertThat(response.findings()).extracting(Finding::testCaseId).doesNotContain("T-ALL-03");
         assertThat(NegativeCases.evaluate("T-NEG-02", List.of(probe), history).outcome()).isEqualTo(TestCaseResult.Outcome.PASSED);
@@ -118,7 +120,7 @@ class NegativeCasesTest {
     @Test
     void everyResponseToAProbeIsEvaluated() {
         Probe probe = missingRequestIdProbe();
-        answer(probe.request(), NO_REQUEST_ID_RESPONSE);
+        answer(probe.request(), noRequestIdResponse());
         ParsedMessage success = answer(probe.request(), Fixtures.dataResponse("", DS1, List.of("EU01"))).message();
 
         TestCaseResult result = NegativeCases.evaluate("T-NEG-02", List.of(probe), history);
@@ -184,9 +186,9 @@ class NegativeCasesTest {
     @Test
     void missingRequestIdInTheResponseToAProbeWithoutRequestIdIsNoSyntaxViolation() {
         Probe uncorrelatable = missingRequestIdProbe();
-        ParsedMessage response = answer(uncorrelatable.request(), NO_REQUEST_ID_RESPONSE).message();
+        ParsedMessage response = answer(uncorrelatable.request(), noRequestIdResponse()).message();
         Probe correlatable = dataRequestProbe("unknown data set", "req-1", Expectation.ERROR, Optional.empty());
-        ParsedMessage otherResponse = answer(correlatable.request(), NO_REQUEST_ID_RESPONSE).message();
+        ParsedMessage otherResponse = answer(correlatable.request(), noRequestIdResponse()).message();
         // as the schema validator reports it for a response without the element holding the request ID or without its ID
         Finding missingQuery = new Finding("T-DAT-01", response.record().as4MessageId(), "Schema violation at 1:80: "
                 + "cvc-complex-type.2.4.b: The content of element 'ExchangedDocument' is not complete. One of "

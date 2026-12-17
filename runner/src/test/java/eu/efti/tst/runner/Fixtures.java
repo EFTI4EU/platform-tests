@@ -139,9 +139,18 @@ final class Fixtures {
                 "gateId", GATE, "platformId", PLATFORM, "datasetId", DATASET_ID, "message", "Please check the plate"));
     }
 
+    static String dataResponse(String requestId, String dataset) {
+        return FORMAT.render("data-response-success", Map.of("requestId", requestId, "gateId", GATE, "platformId", PLATFORM,
+                "datasetId", DATASET_ID, "dataset", dataset));
+    }
+
     static String dataResponse(String requestId, String dataset, List<String> subsets) {
-        return FORMAT.render("data-response-success", Map.of("requestId", requestId,
-                "dataset", FORMAT.filterBySubsets(dataset, subsets)));
+        return dataResponse(requestId, FORMAT.filterBySubsets(dataset, subsets));
+    }
+
+    static String followUpAck(String requestId) {
+        return FORMAT.render("follow-up-ack-success", Map.of("requestId", requestId, "gateId", GATE, "platformId", PLATFORM,
+                "datasetId", DATASET_ID));
     }
 
     static String errorResponse(String template, String requestId, String description) {
@@ -208,9 +217,9 @@ final class Fixtures {
 
     /** The message as parsed by a format that exposes the gate and platform identifiers of a UIL in it. */
     static ParsedMessage withUil(ParsedMessage message, String gateId, String platformId) {
-        return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.requestId(),
-                message.referencedRequestId(), Optional.of(gateId), Optional.of(platformId), message.datasetId(),
-                message.status(), message.success(), message.description(), message.message(), message.subsetIds(),
-                message.dataset(), message.identifiers());
+        return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.messageId(),
+                message.requestId(), message.referencedRequestId(), Optional.of(gateId), Optional.of(platformId),
+                message.datasetId(), message.status(), message.success(), message.description(), message.message(),
+                message.subsetIds(), message.dataset(), message.identifiers());
     }
 }

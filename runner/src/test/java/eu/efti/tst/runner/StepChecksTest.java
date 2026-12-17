@@ -64,10 +64,10 @@ class StepChecksTest {
 
     /** The message as parsed if it carried this data set. */
     private static ParsedMessage withDataset(ParsedMessage message, String dataset) {
-        return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.requestId(),
-                message.referencedRequestId(), message.gateId(), message.platformId(), message.datasetId(), message.status(),
-                message.success(), message.description(), message.message(), message.subsetIds(), Optional.of(dataset),
-                message.identifiers());
+        return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.messageId(),
+                message.requestId(), message.referencedRequestId(), message.gateId(), message.platformId(),
+                message.datasetId(), message.status(), message.success(), message.description(), message.message(),
+                message.subsetIds(), Optional.of(dataset), message.identifiers());
     }
 
     private List<Finding> verify(Expectation expectation, List<ParsedMessage> responses) {
@@ -118,7 +118,7 @@ class StepChecksTest {
 
     @Test
     void successWithoutDataSetFailsDataExpectation() {
-        ParsedMessage empty = response(FORMAT.render("data-response-success", Map.of("requestId", "req-1", "dataset", "")));
+        ParsedMessage empty = response(Fixtures.dataResponse("req-1", ""));
 
         assertThat(details(verify(Expectation.SUCCESS_WITH_DATA, List.of(empty))))
                 .containsExactly("request: the success response carries no data set.");
@@ -236,7 +236,7 @@ class StepChecksTest {
     private static String responseWithCarrierAcceptanceDate(String formatId, String value) {
         String dataset = DS1.replaceFirst("(<ram:CarrierAcceptanceDateTime>\\s*<udt:DateTimeString format=\")205(\">)[^<]+",
                 "$1" + formatId + "$2" + value);
-        return FORMAT.render("data-response-success", Map.of("requestId", "req-1", "dataset", dataset));
+        return Fixtures.dataResponse("req-1", dataset);
     }
 
     private List<Finding> registration(ParsedMessage upload, IdentifierSet expected, Set<IdentifierType> setByPlatform) {
@@ -437,9 +437,10 @@ class StepChecksTest {
     @Test
     void uilCheckIsNotedAsSkippedIfTheUploadCarriesNoUil() {
         ParsedMessage upload = upload(DATASET_ID, DS1);
-        ParsedMessage withoutUil = new ParsedMessage(upload.record(), upload.kind(), upload.malformation(), upload.requestId(),
-                upload.referencedRequestId(), Optional.empty(), Optional.empty(), upload.datasetId(), upload.status(),
-                upload.success(), upload.description(), upload.message(), upload.subsetIds(), upload.dataset(), upload.identifiers());
+        ParsedMessage withoutUil = new ParsedMessage(upload.record(), upload.kind(), upload.malformation(), upload.messageId(),
+                upload.requestId(), upload.referencedRequestId(), Optional.empty(), Optional.empty(), upload.datasetId(),
+                upload.status(), upload.success(), upload.description(), upload.message(), upload.subsetIds(), upload.dataset(),
+                upload.identifiers());
 
         assertThat(StepChecks.uncheckedUil(withoutUil, FORMAT)).hasValueSatisfying(note -> assertThat(note).contains(FORMAT.version()));
         assertThat(StepChecks.uncheckedUil(upload, FORMAT)).isEmpty();
@@ -523,9 +524,9 @@ class StepChecksTest {
     void acknowledgementMustBeASuccessEchoingTheReferencedDataRequest() {
         ParsedMessage followUp = Fixtures.exchange(history, toPlatform(Fixtures.followUp("follow-up", "fu-1", "req-1"), T0)).message();
         ParsedMessage echoingDataRequest = Fixtures.exchange(history, Fixtures.answer(followUp,
-                FORMAT.render("follow-up-ack-success", Map.of("requestId", "req-1")), T0)).message();
+                Fixtures.followUpAck("req-1"), T0)).message();
         ParsedMessage echoingFollowUp = Fixtures.exchange(history, Fixtures.answer(followUp,
-                FORMAT.render("follow-up-ack-success", Map.of("requestId", "fu-1")), T0)).message();
+                Fixtures.followUpAck("fu-1"), T0)).message();
         ParsedMessage error = Fixtures.exchange(history, Fixtures.answer(followUp,
                 Fixtures.errorResponse("follow-up-ack-error", "req-1", "x"), T0)).message();
 

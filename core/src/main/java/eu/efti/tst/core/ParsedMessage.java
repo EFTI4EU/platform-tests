@@ -10,6 +10,7 @@ import java.util.Optional;
  * @param record              the message as transmitted
  * @param kind                kind of the message, {@link MessageKind#UNKNOWN} if not well-formed or not recognised
  * @param malformation        the parser error if the payload is not well-formed XML
+ * @param messageId           message instance ID, which must be unique per message, empty if the format has none
  * @param requestId           request ID of a request, or the request ID echoed by a response
  * @param referencedRequestId request ID of the data request a follow-up refers to
  * @param gateId              gate identifier of the UIL
@@ -27,6 +28,7 @@ public record ParsedMessage(
         MessageRecord record,
         MessageKind kind,
         Optional<String> malformation,
+        Optional<String> messageId,
         Optional<String> requestId,
         Optional<String> referencedRequestId,
         Optional<String> gateId,
@@ -46,7 +48,7 @@ public record ParsedMessage(
 
     static ParsedMessage malformed(MessageRecord record, String error) {
         return new ParsedMessage(record, MessageKind.UNKNOWN, Optional.of(error), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false, Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false, Optional.empty(),
                 Optional.empty(), List.of(), Optional.empty(), Optional.empty());
     }
 }

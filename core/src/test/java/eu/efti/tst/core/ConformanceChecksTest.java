@@ -85,6 +85,10 @@ class ConformanceChecksTest {
         return findings.stream().map(Finding::detail).toList();
     }
 
+    private static String withMessageId(String payload, String messageId) {
+        return payload.replaceFirst("messageId=\"[^\"]*\"", "messageId=\"" + messageId + "\"");
+    }
+
     private ParsedMessage message(int index) {
         return history.messages().get(index);
     }
@@ -634,6 +638,58 @@ class ConformanceChecksTest {
 
         assertThat(exchange(second)).extracting(Finding::testCaseId, Finding::detail)
                 .containsExactly(tuple("T-ALL-03", "The AS4 message ID " + first.as4MessageId() + " was already used."));
+    }
+
+    @Test
+    void reusedMessageInstanceIdFailsUniquenessWhateverItsCase() {
+        String messageId = "3f2c8a51-7d4e-4b9a-8c1f-0e6d5b4a3c21";
+        exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), messageId), T0));
+
+        assertThat(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), messageId), T0)))
+                .extracting(Finding::testCaseId, Finding::detail).containsExactly(tuple("T-ALL-03",
+                        "The message instance ID " + messageId + " was already used by an earlier message."));
+        assertThat(details(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET),
+                messageId.toUpperCase()), T0)))).containsExactly(
+                "The message instance ID " + messageId.toUpperCase() + " was already used by an earlier message.");
+    }
+
+    @Test
+    void responseReusingTheMessageInstanceIdOfItsRequestFailsUniqueness() {
+        MessageRecord request = send(dataRequest("req-1", "S1"), T0);
+        String messageId = FORMAT.parse(request).messageId().orElseThrow();
+
+        assertThat(exchange(answer(request, withMessageId(errorResponse(DATA_ERROR, "req-1"), messageId), T0)))
+                .extracting(Finding::testCaseId, Finding::detail).containsExactly(tuple("T-ALL-03",
+                        "The message instance ID " + messageId + " was already used by an earlier message."));
+    }
+
+    @Test
+    void messagesWithoutMessageInstanceIdAreNotCheckedForItsUniqueness(@TempDir Path dir) {
+        String withoutMessageId = Fixtures.identifierUpload(DATASET_ID, DATASET).replaceFirst(" messageId=\"[^\"]*\"", "");
+        assertThat(exchange(fromPlatform(withoutMessageId, T0))).isEmpty();
+        assertThat(exchange(fromPlatform(withoutMessageId, T0))).extracting(Finding::detail)
+                .containsExactly("The request ID " + FORMAT.parse(fromPlatform(withoutMessageId, T0)).requestId().orElseThrow()
+                        + " was already used by an earlier identifier upload.");
+
+        MessageHistory withoutField = new MessageHistory(Format.load(Fixtures.formatCopy(dir, "format.properties",
+                properties -> properties.replaceFirst("field.messageId=.*\n", ""))));
+        for (int i = 0; i < 2; i++) {
+            String upload = withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "same");
+            assertThat(ConformanceChecks.checkAndAppend(fromPlatform(upload, T0), withoutField, CONTEXT).findings()).isEmpty();
+        }
+    }
+
+    @Test
+    void prunedMessagesNoLongerReserveTheirMessageInstanceId() {
+        exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "old"), T0));
+        exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "recent"), T0.plusSeconds(200)));
+
+        history.prune(T0.plusSeconds(100));
+
+        assertThat(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "old"), T0.plusSeconds(201))))
+                .isEmpty();
+        assertThat(ids(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "recent"),
+                T0.plusSeconds(201))))).containsExactly("T-ALL-03");
     }
 
     @Test

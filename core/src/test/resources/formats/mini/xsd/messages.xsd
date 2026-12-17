@@ -26,6 +26,7 @@
         <xsd:element name="uil" type="m:Uil"/>
         <xsd:element name="subset" type="xsd:token" maxOccurs="unbounded"/>
       </xsd:sequence>
+      <xsd:attribute name="messageId" type="xsd:token"/>
       <xsd:attribute name="requestId" type="xsd:token" use="required"/>
     </xsd:complexType>
   </xsd:element>
@@ -37,6 +38,7 @@
         <xsd:element name="description" type="xsd:string" minOccurs="0"/>
         <xsd:element ref="d:shipment" minOccurs="0"/>
       </xsd:sequence>
+      <xsd:attribute name="messageId" type="xsd:token"/>
       <xsd:attribute name="requestId" type="xsd:token" use="required"/>
       <xsd:attribute name="status" type="m:Status" use="required"/>
     </xsd:complexType>
@@ -48,6 +50,7 @@
         <xsd:element name="uil" type="m:Uil"/>
         <xsd:element name="text" type="xsd:string"/>
       </xsd:sequence>
+      <xsd:attribute name="messageId" type="xsd:token"/>
       <xsd:attribute name="requestId" type="xsd:token" use="required"/>
       <xsd:attribute name="dataRequestId" type="xsd:token" use="required"/>
     </xsd:complexType>
@@ -58,6 +61,7 @@
       <xsd:sequence>
         <xsd:element name="description" type="xsd:string" minOccurs="0"/>
       </xsd:sequence>
+      <xsd:attribute name="messageId" type="xsd:token"/>
       <xsd:attribute name="requestId" type="xsd:token" use="required"/>
       <xsd:attribute name="status" type="m:Status" use="required"/>
     </xsd:complexType>
@@ -68,6 +72,7 @@
       <xsd:sequence>
         <xsd:element ref="i:shipment"/>
       </xsd:sequence>
+      <xsd:attribute name="messageId" type="xsd:token"/>
       <xsd:attribute name="requestId" type="xsd:token" use="required"/>
       <xsd:attribute name="datasetId" type="xsd:token" use="required"/>
     </xsd:complexType>
@@ -78,6 +83,7 @@
       <xsd:sequence>
         <xsd:element name="description" type="xsd:string" minOccurs="0"/>
       </xsd:sequence>
+      <xsd:attribute name="messageId" type="xsd:token"/>
       <xsd:attribute name="requestId" type="xsd:token" use="required"/>
       <xsd:attribute name="status" type="m:Status" use="required"/>
     </xsd:complexType>

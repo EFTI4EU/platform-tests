@@ -65,9 +65,10 @@ class PlatformViewTest {
                 "description", "x"));
         ParsedMessage followUp = message("follow-up", Map.of("requestId", "f1", "referencedRequestId", "r1", "gateId", "g",
                 "platformId", "p", "datasetId", "ds2", "message", "Please check"));
-        // the acknowledgement echoes the request ID of the data request, but answers the follow-up
+        // the acknowledgement echoes the request ID of the data request, but answers the follow-up (with an error, as
+        // the data request is for another data set)
         ParsedMessage acknowledgement = response("as4-ack", followUp.record().as4MessageId(),
-                FORMAT.render("follow-up-ack-success", Map.of("requestId", "r1")));
+                FORMAT.render("follow-up-ack-error", Map.of("requestId", "r1", "status", "404", "description", "x")));
         PlatformView view = new PlatformView(List.of(), List.of(acknowledgement, followUp, response, request), FaultToggles.NONE,
                 Optional.empty(), List.of());
 

@@ -18,10 +18,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -79,6 +81,11 @@ class ScenarioTest {
         return result.findings().stream().map(Finding::detail).toList();
     }
 
+    /** The labels ("(a) ", "(b) ", ...) the details of a step with several exchanges start with. */
+    private static List<String> labels(TestCaseResult result) {
+        return details(result).stream().map(detail -> detail.substring(0, 4)).toList();
+    }
+
     private static Stream<String> requestableDatasets() {
         return Fixtures.CATALOGUE.datasets().stream().filter(dataset -> dataset.testData() != null)
                 .map(DatasetCatalogue.Dataset::key);
@@ -109,9 +116,17 @@ class ScenarioTest {
         // the identifier uploads carry the UIL, so it is checked
         assertThat(result(results, "T-RUN-02").note()).isNull();
         // what the format cannot evaluate is stated with the result
-        assertThat(List.of("T-DAT-01", "T-DAT-02", "T-DAT-03", "T-ALL-03")).allSatisfy(id ->
+        assertThat(List.of("T-DAT-01", "T-DAT-02", "T-DAT-03")).allSatisfy(id ->
                 assertThat(result(results, id).note()).contains(FORMAT.limitation(id).orElseThrow()));
-        assertThat(result(results, "T-RUN-05").note()).isEqualTo(FORMAT.limitation("T-RUN-05").orElseThrow());
+        assertThat(result(results, "T-RUN-05").note()).isNull();
+        // T-RUN-05 sends a follow-up with text, one with text and attachment and one with the attachment only, all acknowledged
+        String attachment = Base64.getEncoder().encodeToString(Scenario.attachment());
+        assertThat(followUpsOf(platform, "T-RUN-05"))
+                .extracting(followUp -> followUp.message().isPresent(), followUp -> followUp.record().payload().contains(attachment))
+                .containsExactly(tuple(true, false), tuple(true, true), tuple(false, true));
+        assertThat(evidence.history().messages()).filteredOn(message -> message.kind() == MessageKind.FOLLOW_UP_ACK)
+                .filteredOn(message -> message.record().testCaseId().filter("T-RUN-05"::equals).isPresent())
+                .extracting(ParsedMessage::success).containsExactly(true, true, true);
         // the draft was refused as a draft, not as an unknown data set (the ID was typed in upper case)
         assertThat(evidence.history().messages()).filteredOn(message -> message.kind() == MessageKind.DATA_RESPONSE)
                 .first().satisfies(response -> assertThat(response.description()).contains("The data set is a draft."));
@@ -352,8 +367,24 @@ class ScenarioTest {
                 // the follow-ups were received (AS4 receipt), only not answered
                 .containsEntry("T-ALL-02", Outcome.PASSED).containsEntry("T-ALL-04", Outcome.PASSED)
                 .containsEntry("T-NEG-08", Outcome.FAILED).containsEntry("T-ALL-03", Outcome.FAILED);
+        assertThat(labels(result(results, "T-RUN-05"))).containsExactly("(a) ", "(b) ", "(c) ");
         assertThat(details(result(results, "T-ALL-03"))).isNotEmpty()
                 .allSatisfy(detail -> assertThat(detail).startsWith("The FOLLOW_UP").endsWith("was not acknowledged within 0.3 s."));
+    }
+
+    @Test
+    void rejectedFollowUpWithAttachmentOnlyFailsTheFollowUpStepUnderItsLabel() {
+        List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.REJECTS_FOLLOW_UPS_WITHOUT_TEXT));
+
+        // T-RUN-06 is not executed after a failed step
+        assertThat(failed(results)).extracting(TestCaseResult::testCaseId).containsExactly("T-RUN-05", "T-RUN-06");
+        assertThat(details(result(results, "T-RUN-05"))).containsExactly("(c) follow-up with an attached PDF only: answered with status "
+                + FORMAT.invalidRequestStatus() + " instead of success.");
+    }
+
+    @Test
+    void bundledAttachmentIsAPdfDocument() {
+        assertThat(new String(Scenario.attachment(), StandardCharsets.US_ASCII)).startsWith("%PDF-");
     }
 
     @Test
@@ -387,13 +418,20 @@ class ScenarioTest {
 
     @Test
     void resentUploadsAreNotTakenForTheNextStep() {
-        List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.RESENDS_PREVIOUS_UPLOAD));
+        RunEvidence evidence = run(new SimulatedPlatform(SimulatedPlatform.Fault.RESENDS_PREVIOUS_UPLOAD));
+        List<TestCaseResult> results = Results.aggregate(TestCatalogue.load(), evidence);
+        List<String> uploads = evidence.history().messages().stream()
+                .filter(message -> message.kind() == MessageKind.IDENTIFIER_UPLOAD).map(message -> message.record().payload()).toList();
 
         assertThat(results).filteredOn(result -> result.testCaseId().startsWith("T-RUN"))
                 .extracting(TestCaseResult::outcome).containsOnly(Outcome.PASSED);
-        // resending with the same request ID is a uniqueness violation, though
-        assertThat(details(result(results, "T-ALL-03"))).isNotEmpty()
-                .allSatisfy(detail -> assertThat(detail).contains("already used by an earlier identifier upload"));
+        // resending with the same request ID and message instance ID is a uniqueness violation of each, though
+        assertThat(result(results, "T-ALL-03").findings().stream().collect(Collectors.groupingBy(Finding::as4MessageId,
+                Collectors.mapping(Finding::detail, Collectors.toList()))))
+                .hasSize((int) (uploads.size() - uploads.stream().distinct().count())).isNotEmpty()
+                .allSatisfy((as4MessageId, details) -> assertThat(details).satisfiesExactlyInAnyOrder(
+                        detail -> assertThat(detail).startsWith("The request ID").endsWith("already used by an earlier identifier upload."),
+                        detail -> assertThat(detail).startsWith("The message instance ID").endsWith("already used by an earlier message.")));
     }
 
     @Test
@@ -562,8 +600,9 @@ class ScenarioTest {
     void acknowledgementNotEchoingTheDataRequestFailsTheFollowUpStep() {
         List<TestCaseResult> results = results(new SimulatedPlatform(SimulatedPlatform.Fault.ECHOES_OTHER_THAN_THE_DATA_REQUEST));
 
-        assertThat(details(result(results, "T-RUN-05"))).singleElement().asString()
-                .contains("the acknowledgement echoes request ID").endsWith("the request ID of the data request the follow-up refers to.");
+        assertThat(labels(result(results, "T-RUN-05"))).containsExactly("(a) ", "(b) ", "(c) ");
+        assertThat(details(result(results, "T-RUN-05"))).allSatisfy(detail -> assertThat(detail)
+                .contains("the acknowledgement echoes request ID").endsWith("the request ID of the data request the follow-up refers to."));
         // a follow-up of the format carries no request ID of its own, so the echoed one is no accepted correlation either
         assertThat(result(results, "T-ALL-03").outcome()).isEqualTo(Outcome.FAILED);
     }

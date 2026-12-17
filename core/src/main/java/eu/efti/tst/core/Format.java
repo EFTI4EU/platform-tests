@@ -63,7 +63,7 @@ public final class Format {
     private static final Pattern PLACEHOLDER = Pattern.compile(
             "\\{\\{#(\\w+)}}(.*?)\\{\\{/\\1}}|\\{\\{\\{(\\w+)}}}|\\{\\{(\\w+)}}", Pattern.DOTALL);
     private static final Pattern XML_DECLARATION = Pattern.compile("^\\s*<\\?xml[^>]*\\?>");
-    private static final List<String> FIELDS = List.of("requestId", "referencedRequestId", "gateId", "platformId",
+    private static final List<String> FIELDS = List.of("messageId", "requestId", "referencedRequestId", "gateId", "platformId",
             "datasetId", "status", "description", "message", "subsetIds", "dataset", "identifiers");
     private static final Set<String> XML_FIELDS = Set.of("dataset", "identifiers");
     private static final String LIMITATION_PREFIX = "limitation.";
@@ -396,7 +396,7 @@ public final class Format {
         try {
             XdmNode document = build(record.payload());
             Optional<String> status = first("status", document);
-            return new ParsedMessage(record, kindOf(document), Optional.empty(),
+            return new ParsedMessage(record, kindOf(document), Optional.empty(), first("messageId", document),
                     first("requestId", document), first("referencedRequestId", document), first("gateId", document),
                     first("platformId", document), first("datasetId", document), status,
                     status.filter(successStatus::contains).isPresent(), first("description", document),
@@ -404,6 +404,19 @@ public final class Format {
         } catch (RuntimeException e) {
             return ParsedMessage.malformed(record, Objects.requireNonNullElse(e.getMessage(), e.toString()));
         }
+    }
+
+    /** The file {@code templates/<templateName>.xml}, empty if the name is invalid or the format has no such template. */
+    private Optional<Path> template(String templateName) {
+        return Optional.of(templateName)
+                .filter(name -> TEMPLATE_NAME.matcher(name).matches())
+                .map(name -> templates.resolve(name + ".xml"))
+                .filter(Files::isRegularFile);
+    }
+
+    /** Whether the format provides {@code templates/<templateName>.xml}, as some templates are optional. */
+    public boolean hasTemplate(String templateName) {
+        return template(templateName).isPresent();
     }
 
     /**
@@ -414,16 +427,16 @@ public final class Format {
      * current time in the format's timestamp pattern. A description longer than the format allows is truncated.
      *
      * @throws IllegalArgumentException if the template does not exist or a placeholder has no value
+     * @throws UncheckedIOException     if the template cannot be read
      */
     public String render(String templateName, Map<String, String> values) {
-        if (!TEMPLATE_NAME.matcher(templateName).matches()) {
-            throw new IllegalArgumentException("Invalid template name: " + templateName);
-        }
+        Path file = template(templateName).orElseThrow(() -> new IllegalArgumentException(
+                "Invalid template name or unknown template " + templateName + " in format " + version));
         String template;
         try {
-            template = Files.readString(templates.resolve(templateName + ".xml"));
+            template = Files.readString(file);
         } catch (IOException e) {
-            throw new IllegalArgumentException("Unknown template " + templateName + " in format " + version, e);
+            throw new UncheckedIOException("Cannot read template " + templateName + " of format " + version, e);
         }
         String messageId = UUID.randomUUID().toString();
         Function<String, String> value = name -> Optional.ofNullable(values.get(name))

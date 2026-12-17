@@ -53,7 +53,7 @@ class PlatformBehaviourTest {
                                           String subsetIds) {
         Map<String, String> values = new HashMap<>(Map.of("requestId", requestId,
                 "referencedRequestId", referencedRequestId, "gateId", GATE, "platformId", PLATFORM,
-                "datasetId", datasetId, "subsetIds", subsetIds, "message", "Please check the plate"));
+                "datasetId", datasetId, "subsetIds", subsetIds, "message", "Please check the plate", "attachment", "JVBERi0xLjQ="));
         return parse(FORMAT.render(template, values), MessageRecord.Direction.TO_PLATFORM);
     }
 
@@ -70,7 +70,7 @@ class PlatformBehaviourTest {
     /** Parses the answer and asserts that it is a valid message of the given kind echoing the request ID. */
     private static ParsedMessage answerOf(ParsedMessage request, Map<String, DataSet> dataSets, FaultToggles toggles,
                                           MessageKind expectedKind) {
-        Optional<String> answer = BEHAVIOUR.answer(request, dataSets, lodgedFor(DATASET_ID), toggles);
+        Optional<String> answer = BEHAVIOUR.answer(request, GATE, PLATFORM, dataSets, lodgedFor(DATASET_ID), toggles);
         assertThat(answer).isPresent();
         assertThat(FORMAT.validateSchema(answer.get())).isEmpty();
         assertThat(FORMAT.validateRules(answer.get())).isEmpty();
@@ -264,10 +264,31 @@ class PlatformBehaviourTest {
     }
 
     @Test
+    void successResponsesCarryTheOwnGateAndPlatformIdAndTheDataSetIdEvenIfTheRequestNamesForeignOnes() {
+        Map<String, String> values = Map.of("requestId", UUID.randomUUID().toString(),
+                "referencedRequestId", LODGED_REQUEST_ID, "gateId", "foreigngate", "platformId", "foreignplatform",
+                "datasetId", DATASET_ID, "subsetIds", "EU01", "message", "Please check the plate");
+        ParsedMessage dataRequest = parse(FORMAT.render("data-request", values), MessageRecord.Direction.TO_PLATFORM);
+        ParsedMessage followUp = parse(FORMAT.render("follow-up", values), MessageRecord.Direction.TO_PLATFORM);
+
+        List<ParsedMessage> responses = List.of(
+                dataResponse(dataRequest, dataSets(DataSet.Status.ACTIVE), FaultToggles.NONE),
+                followUpAck(followUp, dataSets(DataSet.Status.ACTIVE)));
+
+        assertThat(responses).allSatisfy(response -> {
+            assertThat(response.success()).isTrue();
+            assertThat(response.gateId()).contains(GATE);
+            assertThat(response.platformId()).contains(PLATFORM);
+            assertThat(response.datasetId()).contains(DATASET_ID);
+        });
+    }
+
+    @Test
     void doesNotAnswerDataRequestsWhenToggled() {
         ParsedMessage request = received("data-request", DATASET_ID, "EU01");
 
-        assertThat(BEHAVIOUR.answer(request, dataSets(DataSet.Status.ACTIVE), List.of(), new FaultToggles(true, false, false)))
+        assertThat(BEHAVIOUR.answer(request, GATE, PLATFORM, dataSets(DataSet.Status.ACTIVE), List.of(),
+                new FaultToggles(true, false, false)))
                 .isEmpty();
     }
 
@@ -275,6 +296,14 @@ class PlatformBehaviourTest {
     void acknowledgesFollowUpForAKnownDataSet() {
         ParsedMessage followUp = received("follow-up", DATASET_ID, "");
 
+        assertThat(followUpAck(followUp, dataSets(DataSet.Status.ACTIVE)).success()).isTrue();
+    }
+
+    @Test
+    void acknowledgesFollowUpWithAnAttachmentOnly() {
+        ParsedMessage followUp = received("follow-up-attachment-only", DATASET_ID, "");
+
+        assertThat(followUp.message()).isEmpty();
         assertThat(followUpAck(followUp, dataSets(DataSet.Status.ACTIVE)).success()).isTrue();
     }
 
@@ -334,7 +363,8 @@ class PlatformBehaviourTest {
         ParsedMessage uploadStatus = parse(FORMAT.render("upload-status-success", Map.of("requestId", "r1")),
                 MessageRecord.Direction.TO_PLATFORM);
 
-        assertThat(BEHAVIOUR.answer(uploadStatus, dataSets(DataSet.Status.ACTIVE), List.of(), FaultToggles.NONE)).isEmpty();
+        assertThat(BEHAVIOUR.answer(uploadStatus, GATE, PLATFORM, dataSets(DataSet.Status.ACTIVE), List.of(),
+                FaultToggles.NONE)).isEmpty();
     }
 
     @Test

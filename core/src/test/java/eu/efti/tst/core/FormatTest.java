@@ -156,6 +156,14 @@ class FormatTest {
     }
 
     @Test
+    void hasTemplateTellsWhetherTheFormatProvidesAnOptionalTemplate() {
+        assertThat(FORMAT.hasTemplate("follow-up")).isTrue();
+        assertThat(FORMAT.hasTemplate("follow-up-with-attachment")).isFalse();
+        assertThat(XM.hasTemplate("follow-up-with-attachment")).isTrue();
+        assertThat(FORMAT.hasTemplate("../format")).isFalse();
+    }
+
+    @Test
     void validateSchemaReportsAllErrorsWithPosition() {
         String xml = """
                 <dataResponse xmlns="urn:tst:mini:messages" status="9999">

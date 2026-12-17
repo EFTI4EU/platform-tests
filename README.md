@@ -121,7 +121,7 @@ The message format will change, as the official eFTI XML schema is still a beta 
 
 Ideally, to support a new XML format version it should therefore be enough to add a sibling folder next to the
 existing ones and point the configuration to it. Code
-changes are only needed if the new format brings new concepts (e.g. attachments in follow-ups) or XSD constructs
+changes are only needed if the new format brings new concepts (e.g. a new message kind) or XSD constructs
 the subset model does not support yet (e.g. element references or groups; loading such a format fails instead of
 building a wrong model). `FormatContractTest` checks every format folder automatically (templates, test data, identifier
 definitions, and that the markdown in `testdata/` holds every value of the XML test data that the platform does not
@@ -185,9 +185,9 @@ history.prune(Instant.now().minus(Duration.ofHours(1)));
 request is reported again on each call until it is pruned. Report a finding only once per test case ID and AS4
 message ID.
 
-Prune only messages well older than the response timeout: a pruned request is no longer reported as overdue, and a
-late answer to it is reported as unsolicited. The last accepted identifier upload of every data set is kept, as a
-test run compares the data responses with it.
+Prune only messages well older than the response timeout: a pruned request is no longer reported as overdue, a
+late answer to it is reported as unsolicited, and the reuse of an ID of a pruned message is no longer detected. The
+last accepted identifier upload of every data set is kept, as a test run compares the data responses with it.
 
 Gates not written in Java can still reuse the language-neutral parts in `formats/<version>/` (XSD, Schematron,
 XPaths).
@@ -196,7 +196,7 @@ XPaths).
 
 - **The official eFTI XML schema is a beta version** and will change, e.g. its code lists are not settled yet.
 - **Gaps in the message format (`xm-v1.0-beta`);** the report states those of T-DAT-01, T-DAT-02, T-DAT-03,
-  T-DAT-05, T-ALL-03, T-RUN-05, and T-NEG-05 as a note on the test case, since their PASSED covers less than their
+  T-DAT-05, and T-NEG-05 as a note on the test case, since their PASSED covers less than their
   description:
   - The message timestamp is not checked; the gate identifier, platform identifier, and data set ID in responses only
     where a response carries them (they are optional there) (T-DAT-02).
@@ -215,10 +215,6 @@ XPaths).
   - Of the identifiers the schema declares as UUIDs, only the data set ID is checked for the UUID format; the message
     instance ID and the request ID of an identifier upload are not.
   - The report shows the error code of an error response (e.g. 400, 404) as its status.
-  - The uniqueness of the message instance ID is not checked yet; T-ALL-03 checks that of the AS4 message IDs and of
-    the request IDs of identifier uploads instead.
-  - The test runner does not send attachments yet, so the follow-up of T-RUN-05 (a) has no attachment and (b) is not
-    run.
   - Follow-up messages are only acknowledged by the platform; in the future they should also be answered with a
     response similar to the eFTI data response.
   - Subset IDs are a code list in the schema, so the unknown subset ID of T-NEG-05 makes the request schema-invalid
