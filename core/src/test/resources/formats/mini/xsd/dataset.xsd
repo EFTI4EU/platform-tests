@@ -134,6 +134,11 @@
           <efti id="VC" parentId="V"><subset id="S1" status="M"/><subset id="S2" status="M"/></efti>
         </xsd:appinfo></xsd:annotation>
       </xsd:element>
+      <xsd:element name="kind" type="xsd:token" minOccurs="0">
+        <xsd:annotation><xsd:appinfo>
+          <efti id="VK" parentId="V"><subset id="S1" status="O"/><subset id="S2" status="O"/></efti>
+        </xsd:appinfo></xsd:annotation>
+      </xsd:element>
     </xsd:sequence>
   </xsd:complexType>
 

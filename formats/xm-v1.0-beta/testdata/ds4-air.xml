@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DS4: synthetic air cargo consignment with a security status issued by a regulated agent after X-ray screening.
+  Subset EU06. Mode of transport: air (4). No dangerous goods. All data are fictitious.
+-->
+<SpecifiedSupplyChainConsignment xmlns="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ram:CarrierAcceptanceDateTime>
+    <udt:DateTimeString format="205">202609150800+0200</udt:DateTimeString>
+  </ram:CarrierAcceptanceDateTime>
+  <ram:TransportContractReferencedDocument>
+    <ram:TypeCode>741</ram:TypeCode>
+    <ram:ID>999-47110012</ram:ID>
+  </ram:TransportContractReferencedDocument>
+  <ram:TransportEvent>
+    <ram:CertifyingTradeParty>
+      <ram:ID schemeAgencyID="87">DE/RA/04711-01</ram:ID>
+      <ram:SpecifiedAuthoritativeSignatoryPerson>
+        <ram:Name>TST Synthetic Security Officer Jörg</ram:Name>
+      </ram:SpecifiedAuthoritativeSignatoryPerson>
+      <ram:ConfirmedDocumentAuthentication>
+        <ram:ActualDateTime>
+          <udt:DateTimeString format="203">202609150730</udt:DateTimeString>
+        </ram:ActualDateTime>
+      </ram:ConfirmedDocumentAuthentication>
+    </ram:CertifyingTradeParty>
+  </ram:TransportEvent>
+  <ram:MainCarriageLogisticsTransportMovement>
+    <ram:ModeCode>4</ram:ModeCode>
+    <ram:UsedLogisticsTransportMeans>
+      <ram:ID schemeAgencyID="ZZZ">D-ASTT</ram:ID>
+      <ram:RegistrationTradeCountry>
+        <ram:ID>DE</ram:ID>
+      </ram:RegistrationTradeCountry>
+    </ram:UsedLogisticsTransportMeans>
+  </ram:MainCarriageLogisticsTransportMovement>
+  <ram:NatureIdentificationTransportCargo>
+    <ram:Identification languageID="en">Machine spare parts in cardboard boxes, air cargo. Free-text element filled to its maximum length of 512 characters for the round-trip test, padded with digits: 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890</ram:Identification>
+  </ram:NatureIdentificationTransportCargo>
+  <ram:SpecifiedLogisticsRiskAnalysisResult>
+    <ram:ConsignmentRiskRelatedCode>SPX</ram:ConsignmentRiskRelatedCode>
+    <ram:LevelCode>RA</ram:LevelCode>
+    <ram:ScreeningMethodCode>XRY</ram:ScreeningMethodCode>
+  </ram:SpecifiedLogisticsRiskAnalysisResult>
+</SpecifiedSupplyChainConsignment>

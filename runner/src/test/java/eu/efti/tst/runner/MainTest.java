@@ -58,6 +58,20 @@ class MainTest {
     }
 
     @Test
+    void platformIdTheFormatDoesNotAllowIsATechnicalErrorBeforeAnythingIsSent(@TempDir Path dir) throws IOException {
+        try (DomibusStub domibus = DomibusStub.start()) {
+            Path config = config(dir, domibus.url().toString());
+            Files.writeString(config, Files.readString(config).replace("  id: pseudoplatform", "  id: " + "x".repeat(100)));
+
+            assertThat(run("--config", config.toString())).isEqualTo(Main.TECHNICAL_ERROR);
+        }
+
+        assertThat(output.toString(StandardCharsets.UTF_8))
+                .contains("Technical error, no test result", "platform.id " + "x".repeat(100) + " of the configuration is not valid in the message format");
+        assertThat(dir.resolve("target")).doesNotExist();
+    }
+
+    @Test
     void closedConsoleIsATechnicalErrorThatLeavesTheEvidence(@TempDir Path dir) throws IOException {
         try (DomibusStub domibus = DomibusStub.start()) {
             assertThat(run("--config", config(dir, domibus.url().toString()).toString())).isEqualTo(Main.TECHNICAL_ERROR);

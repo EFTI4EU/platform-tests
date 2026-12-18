@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fault injection: the access rights list a subset ID that denotes no eFTI data subset (the subset ID code list of
+     the schema rejects it) -->
+<FTI009GetCmdsRequest xmlns="urn:eu:move:eFTI:data:standard:FTI009GetCmdsRequest:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ExchangedDocumentContext>
+    <ram:MessageStandardSpecifiedDocumentContextParameter>
+      <ram:ID>eFTI</ram:ID>
+      <ram:SpecifiedDocumentVersion>
+        <ram:ID>1.0</ram:ID>
+      </ram:SpecifiedDocumentVersion>
+    </ram:MessageStandardSpecifiedDocumentContextParameter>
+  </ExchangedDocumentContext>
+  <ExchangedDocument>
+    <ram:ID schemeID="RFC 9562-4">{{messageId}}</ram:ID>
+    <ram:TypeCode>009</ram:TypeCode>
+    <ram:IssueDateTime>
+      <udt:DateTimeString format="207">{{timestamp}}</udt:DateTimeString>
+    </ram:IssueDateTime>
+    <ram:RequestedSpecifiedQuery>
+      <ram:ID schemeID="RFC 9562-4">{{requestId}}</ram:ID>
+    </ram:RequestedSpecifiedQuery>
+    <ram:RequesterTradeParty>
+      <ram:PostalTradeAddress>
+        <ram:CountryID>DE</ram:CountryID>
+      </ram:PostalTradeAddress>
+    </ram:RequesterTradeParty>
+  </ExchangedDocument>
+  <MessageInformation>
+    {{#subsetIds}}<ram:SubsetID>{{.}}</ram:SubsetID>{{/subsetIds}}
+    <ram:SubsetID>XX99</ram:SubsetID>
+  </MessageInformation>
+  <EFTIIDInformation>
+    <ram:UniqueIDSetUniqueIDSet>
+      <ram:GateID>{{gateId}}</ram:GateID>
+      <ram:PlatformID>{{platformId}}</ram:PlatformID>
+      <ram:DatasetID schemeID="RFC 9562-4">{{datasetId}}</ram:DatasetID>
+    </ram:UniqueIDSetUniqueIDSet>
+  </EFTIIDInformation>
+</FTI009GetCmdsRequest>

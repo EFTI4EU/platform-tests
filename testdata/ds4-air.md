@@ -11,13 +11,13 @@ A regulated agent issues the security status of an air cargo consignment after X
 | Security status code (eFTI844) | `SPX` (secure for passenger, all-cargo and all-mail aircraft) |
 | Risk analysis level code (eFTI846) | `RA` (regulated agent) |
 | Screening method code (eFTI848) | `XRY` (X-ray equipment) |
-| Dangerous goods indicator (eFTI1451) | `false` |
+| Dangerous goods on board | no (`false`) |
 | Mode of transport (eFTI581) | `4` (air) |
-| Transport means - aircraft registration (eFTI618) | `D-ASTT` (deliberate typo), corrected to `D-ATST` |
+| Transport means - aircraft registration (eFTI618) | `D-ASTT` (deliberate typo), corrected to `D-ATST`; scheme agency `ZZZ` (mutually defined) |
 | Transport means - registration country (eFTI620) | `DE` |
-| Goods description (eFTI699) | `Machine spare parts in cardboard boxes, air cargo. Free-text element filled to its maximum length of 512 characters for the round-trip test, padded with digits: 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890` |
+| Goods description (eFTI699) | `Machine spare parts in cardboard boxes, air cargo. Free-text element filled to its maximum length of 512 characters for the round-trip test, padded with digits: 012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890` (language `en`) |
 | Transport document - identifier (eFTI170) | `999-47110012` |
 | Transport document - type code (eFTI169) | `741` (master air waybill) |
 | Security status - name of the person issuing it (eFTI200) | `TST Synthetic Security Officer Jörg` |
 | Security status - date/time of issue (eFTI218) | `202609150730` (format `203`) |
-| Security status - identifier of the regulated agent (eFTI195) | `DE/RA/04711-01` |
+| Security status - identifier of the regulated agent (eFTI195) | `DE/RA/04711-01` (scheme agency `87`, assigned by carrier) |

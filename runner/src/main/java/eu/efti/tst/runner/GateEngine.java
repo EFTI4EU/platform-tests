@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -198,11 +199,15 @@ final class GateEngine {
         return send(template, values, MessageRecord.conversationIdFor(testCaseId), null);
     }
 
-    /** Answers the upload in its conversation, referring to it by its AS4 message ID as the platform's responses must. */
+    /**
+     * Answers the upload in its conversation, referring to it by its AS4 message ID as the platform's responses must. An
+     * upload without request ID is answered under a new one, as a format may require one.
+     */
     private void answerUpload(ParsedMessage upload) {
         List<String> errors = StepChecks.gateValidation(format, upload.record().payload());
         send(errors.isEmpty() ? "upload-status-success" : "upload-status-error",
-                Map.of("requestId", upload.requestId().orElse(""), "status", format.invalidRequestStatus(),
+                Map.of("requestId", upload.requestId().orElseGet(() -> UUID.randomUUID().toString()),
+                        "status", format.invalidRequestStatus(),
                         "description", String.join("; ", errors)),
                 upload.record().conversationId(), upload.record().as4MessageId());
     }

@@ -111,6 +111,11 @@ gate_endpoint() {
     printf 'http://localhost:%s/domibus/services/msh?domain=%s\n' "$(published_port domibus 8080)" "$GATE_PARTY"
 }
 
+# The configuration of an onboarded platform keeps the gate ID of the pseudo platform's.
+gate_id() {
+    sed -n '/^gate:/,/^[^ ]/s/^  id: *\([^ #]*\).*/\1/p' "$PLATFORMS_DIR/$BUILT_IN_PLATFORM/tst.yml"
+}
+
 # Attribute $2 of the first element $1 in the PMode template, e.g.: pmode_value service type
 pmode_value() {
     sed -n "s/.*<$1 [^>]*$2=\"\([^\"]*\)\".*/\1/p" "$PMODE_TEMPLATE" | head -n 1
@@ -240,12 +245,13 @@ TEST RUNNER AP
   Party ID          $GATE_PARTY
   Party ID type     $(pmode_value partyIdType value)
   Certificate       tstgate.pem (signing and encryption, alias $GATE_PARTY)
+  Gate ID           $(gate_id) (in the UIL of your identifier uploads)
 
 YOUR AP AS CONFIGURED AT THE TEST RUNNER AP
   Party ID          $party (same party ID type)
   AS4 endpoint      $endpoint
   Certificate       certificate.pem (must be the one your AP signs with and decrypts with)
-  Platform ID       $platform_id (in UILs)
+  Platform ID       $platform_id (in the UIL of your identifier uploads)
 
 USER MESSAGES (both directions)
   MEP / binding     one-way / push

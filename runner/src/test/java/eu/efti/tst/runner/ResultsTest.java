@@ -112,6 +112,21 @@ class ResultsTest {
     }
 
     @Test
+    void stoppedRunStatesWhatTheFormatCannotEvaluate() {
+        ReceivedMessage upload = receive(fromPlatform(Fixtures.identifierUpload(DATASET_ID, DS1_CORRECTED), T0));
+        RunEvidence evidence = new RunEvidence(List.of(run(List.of(), List.of())), List.of(), List.of(), List.of(upload),
+                List.of(), Map.of(), history, 0);
+
+        List<TestCaseResult> results = Results.stopped(CATALOGUE, evidence, List.of("DS2"), List.of());
+
+        // the data set the run did not reach claims no check, so it states no limitation either
+        assertThat(results).filteredOn(result -> result.testCaseId().equals("T-DAT-01"))
+                .extracting(TestCaseResult::datasetKey, TestCaseResult::note)
+                .containsExactly(tuple("DS1", FORMAT.limitation("T-DAT-01").orElseThrow()),
+                        tuple("DS2", "not executed: the run was stopped"));
+    }
+
+    @Test
     void findingsFailTheirTestCaseForTheDataSetAndRunWide() {
         ReceivedMessage message = receive(fromPlatform("<notAMessage/>", T0));
         Finding syntax = new Finding("T-DAT-01", "m1", "Schema violation");
@@ -169,11 +184,13 @@ class ResultsTest {
     }
 
     @Test
-    void roundTripListsOmittedOptionalElementsWithoutFailing() {
-        // The expected data set gets an optional element that the responses do not carry.
-        String omitted = "consignor/definedContactDetails/telephone/completeNumber";
-        String expected = DS1_CORRECTED.replaceFirst("<consignor>",
-                "<consignor><definedContactDetails><telephone><completeNumber>+49 341 0000000</completeNumber></telephone></definedContactDetails>");
+    void roundTripListsOmittedOptionalElementsAndAddedAttributesWithoutFailing() {
+        // The expected data set gets an optional element that the responses do not carry and lacks an attribute they carry.
+        String omitted = "ConsignorTradeParty/DefinedTradeContact/TelephoneUniversalCommunication/CompleteNumber";
+        String expected = DS1_CORRECTED.replaceFirst("<ram:ConsignorTradeParty>", "<ram:ConsignorTradeParty><ram:DefinedTradeContact>"
+                + "<ram:TelephoneUniversalCommunication><ram:CompleteNumber>+49 341 0000000</ram:CompleteNumber>"
+                + "</ram:TelephoneUniversalCommunication></ram:DefinedTradeContact>")
+                .replaceFirst("<ram:GrossWeightMeasure unitCode=\"KGM\">", "<ram:GrossWeightMeasure>");
         ParsedMessage request = exchange(toPlatform(Fixtures.dataRequest("data-request", "req-1", DATASET_ID, "EU01 EU02"), T0));
         MessageRecord first = Fixtures.answer(request, Fixtures.dataResponse("req-1", DS1_CORRECTED, List.of("EU01", "EU02")), T0);
         MessageRecord second = Fixtures.answer(request, Fixtures.dataResponse("req-1", DS1_CORRECTED, List.of("EU01", "EU02")), T0);
@@ -183,7 +200,8 @@ class ResultsTest {
         TestCaseResult result = result(aggregate(run, List.of()), "T-DAT-06");
 
         assertThat(result.outcome()).isEqualTo(Outcome.PASSED);
-        assertThat(result.note()).isEqualTo("optional elements of the test data set not returned: " + omitted);
+        assertThat(result.note()).isEqualTo("optional elements of the test data set not returned: " + omitted
+                + "; attributes not in the test data set: GrossWeightMeasure/@unitCode");
     }
 
     @Test

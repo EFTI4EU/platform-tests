@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fault injection: the transaction ID (that of the referenced data request), which the acknowledgement must echo,
+     is missing -->
+<FTI025LodgeFollowUpCommRequest xmlns="urn:eu:move:eFTI:data:standard:FTI025LodgeFollowUpCommRequest:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ExchangedDocumentContext>
+    <ram:MessageStandardSpecifiedDocumentContextParameter>
+      <ram:ID>eFTI</ram:ID>
+      <ram:SpecifiedDocumentVersion>
+        <ram:ID>1.0</ram:ID>
+      </ram:SpecifiedDocumentVersion>
+    </ram:MessageStandardSpecifiedDocumentContextParameter>
+  </ExchangedDocumentContext>
+  <ExchangedDocument>
+    <ram:ID schemeID="RFC 9562-4">{{messageId}}</ram:ID>
+    <ram:TypeCode>025</ram:TypeCode>
+    <ram:IssueDateTime>
+      <udt:DateTimeString format="207">{{timestamp}}</udt:DateTimeString>
+    </ram:IssueDateTime>
+    <ram:RequesterTradeParty>
+      <ram:PostalTradeAddress>
+        <ram:CountryID>DE</ram:CountryID>
+      </ram:PostalTradeAddress>
+    </ram:RequesterTradeParty>
+  </ExchangedDocument>
+  <MessageInformation>
+    <ram:FollowUp languageID="en">{{message}}</ram:FollowUp>
+  </MessageInformation>
+  <EFTIIDInformation>
+    <ram:UniqueIDSetUniqueIDSet>
+      <ram:GateID>{{gateId}}</ram:GateID>
+      <ram:PlatformID>{{platformId}}</ram:PlatformID>
+      <ram:DatasetID schemeID="RFC 9562-4">{{datasetId}}</ram:DatasetID>
+    </ram:UniqueIDSetUniqueIDSet>
+  </EFTIIDInformation>
+</FTI025LodgeFollowUpCommRequest>

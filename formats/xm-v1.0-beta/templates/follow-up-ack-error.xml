@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FTI030LodgeFollowUpCommResponse xmlns="urn:eu:move:eFTI:data:standard:FTI030LodgeFollowUpCommResponse:1" xmlns:ram="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <ExchangedDocumentContext>
+    <ram:MessageStandardSpecifiedDocumentContextParameter>
+      <ram:ID>eFTI</ram:ID>
+      <ram:SpecifiedDocumentVersion>
+        <ram:ID>1.0</ram:ID>
+      </ram:SpecifiedDocumentVersion>
+    </ram:MessageStandardSpecifiedDocumentContextParameter>
+  </ExchangedDocumentContext>
+  <ExchangedDocument>
+    <ram:ID schemeID="RFC 9562-4">{{messageId}}</ram:ID>
+    <ram:TypeCode>030</ram:TypeCode>
+    <ram:StatusCode>E</ram:StatusCode>
+    <ram:IssueDateTime>
+      <udt:DateTimeString format="207">{{timestamp}}</udt:DateTimeString>
+    </ram:IssueDateTime>
+    <ram:IncludedNote>
+      <ram:ContentCode>{{status}}</ram:ContentCode>
+      <ram:Content languageID="en">{{description}}</ram:Content>
+    </ram:IncludedNote>
+    <ram:RequestedSpecifiedQuery>
+      <ram:ID schemeID="RFC 9562-4">{{requestId}}</ram:ID>
+    </ram:RequestedSpecifiedQuery>
+  </ExchangedDocument>
+</FTI030LodgeFollowUpCommResponse>

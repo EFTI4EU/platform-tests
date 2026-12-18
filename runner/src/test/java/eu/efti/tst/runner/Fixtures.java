@@ -28,6 +28,7 @@ import java.io.StringWriter;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,7 @@ import java.util.stream.Stream;
  */
 final class Fixtures {
 
-    static final Path FORMAT_DIR = Path.of("..", "formats", "ri-v0.5");
+    static final Path FORMAT_DIR = Path.of("..", "formats", "xm-v1.0-beta");
     static final Format FORMAT = Format.load(FORMAT_DIR);
     static final DatasetCatalogue CATALOGUE = DatasetCatalogue.ofFormat(FORMAT_DIR);
     static final DatasetCatalogue.Dataset DS1_CONFIG = CATALOGUE.select(List.of("DS1")).getFirst();
@@ -55,7 +56,8 @@ final class Fixtures {
     static final String DATASET_ID = "0b6f3f3e-3c1a-4f6e-9d4b-2a7c5e8f1a90";
     static final ConformanceContext CONTEXT = new ConformanceContext(GATE, PLATFORM, Duration.ofSeconds(60),
             ConformanceContext.Mode.TEST_RUN);
-    static final Instant T0 = Instant.parse("2026-09-15T07:00:00Z");
+    /** The current time, as the messages of the format state the time they are rendered at (T-DAT-02 compares both). */
+    static final Instant T0 = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     static final DatasetPlan DS1_PLAN = plan("DS1");
     private static final XsltExecutable CONSIGNEE_SIGNATURE =
             compile(FORMAT_DIR.resolve("platform").resolve("consignee-signature.xsl"));
@@ -139,9 +141,18 @@ final class Fixtures {
                 "gateId", GATE, "platformId", PLATFORM, "datasetId", DATASET_ID, "message", "Please check the plate"));
     }
 
+    static String dataResponse(String requestId, String dataset) {
+        return FORMAT.render("data-response-success", Map.of("requestId", requestId, "gateId", GATE, "platformId", PLATFORM,
+                "datasetId", DATASET_ID, "dataset", dataset));
+    }
+
     static String dataResponse(String requestId, String dataset, List<String> subsets) {
-        return FORMAT.render("data-response-success", Map.of("requestId", requestId,
-                "dataset", FORMAT.filterBySubsets(dataset, subsets)));
+        return dataResponse(requestId, FORMAT.filterBySubsets(dataset, subsets));
+    }
+
+    static String followUpAck(String requestId) {
+        return FORMAT.render("follow-up-ack-success", Map.of("requestId", requestId, "gateId", GATE, "platformId", PLATFORM,
+                "datasetId", DATASET_ID));
     }
 
     static String errorResponse(String template, String requestId, String description) {
@@ -149,8 +160,8 @@ final class Fixtures {
     }
 
     static String identifierUpload(String datasetId, String dataset) {
-        return FORMAT.render("identifier-upload", Map.of("requestId", UUID.randomUUID().toString(), "datasetId", datasetId,
-                "identifiers", FORMAT.deriveIdentifiers(dataset)));
+        return FORMAT.render("identifier-upload", Map.of("requestId", UUID.randomUUID().toString(), "gateId", GATE,
+                "platformId", PLATFORM, "datasetId", datasetId, "identifiers", FORMAT.deriveIdentifiers(dataset)));
     }
 
     /** The data set after the consignee signature (end of transport), as the format's pseudo platform helper sets it. */
@@ -189,14 +200,16 @@ final class Fixtures {
     }
 
     /**
-     * The response with a copy of the request's UIL, i.e. of the innermost element holding both its gate and its
-     * platform identifier, as first child of its root element.
+     * The response with a copy of the request's UIL, i.e. of the child of its root element holding both its gate and its
+     * platform identifier, as first child of its root element (not necessarily schema-valid there).
      */
     static String withUilOf(ParsedMessage request, String response) {
-        Element uil = elements(parse(request.record().payload()).getDocumentElement()).stream()
+        Element requestRoot = parse(request.record().payload()).getDocumentElement();
+        Element uil = elements(requestRoot).stream()
+                .filter(element -> element.getParentNode() == requestRoot)
                 .filter(element -> elements(element).stream().anyMatch(child -> holds(child, request.gateId().orElseThrow()))
                         && elements(element).stream().anyMatch(child -> holds(child, request.platformId().orElseThrow())))
-                .reduce((outer, inner) -> inner)
+                .findFirst()
                 .orElseThrow();
         Document document = parse(response);
         Element root = document.getDocumentElement();
@@ -206,9 +219,9 @@ final class Fixtures {
 
     /** The message as parsed by a format that exposes the gate and platform identifiers of a UIL in it. */
     static ParsedMessage withUil(ParsedMessage message, String gateId, String platformId) {
-        return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.requestId(),
-                message.referencedRequestId(), Optional.of(gateId), Optional.of(platformId), message.datasetId(),
-                message.status(), message.success(), message.description(), message.message(), message.subsetIds(),
-                message.dataset(), message.identifiers());
+        return new ParsedMessage(message.record(), message.kind(), message.malformation(), message.messageId(),
+                message.timestamp(), message.requestId(), message.referencedRequestId(), Optional.of(gateId), Optional.of(platformId),
+                message.datasetId(), message.status(), message.success(), message.description(), message.message(),
+                message.subsetIds(), message.dataset(), message.identifiers());
     }
 }

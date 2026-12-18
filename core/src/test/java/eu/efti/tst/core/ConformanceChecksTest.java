@@ -8,6 +8,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -83,6 +85,10 @@ class ConformanceChecksTest {
 
     private static List<String> details(List<Finding> findings) {
         return findings.stream().map(Finding::detail).toList();
+    }
+
+    private static String withMessageId(String payload, String messageId) {
+        return payload.replaceFirst("messageId=\"[^\"]*\"", "messageId=\"" + messageId + "\"");
     }
 
     private ParsedMessage message(int index) {
@@ -284,6 +290,24 @@ class ConformanceChecksTest {
         assertThat(details(findings)).contains("/shipment/vehicle/plate is mandatory in [S1] but missing");
     }
 
+    @ParameterizedTest
+    @CsvSource({"0, true", "-290, true", "290, true", "-3600, false", "310, false"})
+    void messageTimestampMustLieWithinTheToleranceOfTheTimeOfReceipt(long secondsAfterReceipt, boolean passes) {
+        Format format = Format.load(Path.of("..", "formats", "xm-v1.0-beta"));
+        DateTimeFormatter pattern = DateTimeFormatter.ofPattern("yyyyMMddHHmmssZ");
+        String upload = format.render("identifier-upload", Map.of("requestId", UUID.randomUUID().toString(), "gateId", GATE,
+                "platformId", PLATFORM, "datasetId", DATASET_ID, "identifiers", "",
+                "timestamp", T0.plusSeconds(secondsAfterReceipt).atOffset(ZoneOffset.ofHours(2)).format(pattern)));
+
+        List<Finding> findings = ConformanceChecks.checkAndAppend(fromPlatform(upload, T0), new MessageHistory(format), CONTEXT)
+                .findings();
+
+        assertThat(findings).filteredOn(finding -> finding.detail().startsWith("Message timestamp"))
+                .extracting(Finding::testCaseId, Finding::detail)
+                .isEqualTo(passes ? List.of() : List.of(tuple("T-DAT-02", "Message timestamp " + T0.plusSeconds(secondsAfterReceipt)
+                        + " deviates by more than 5 minutes from the time of receipt " + T0 + ".")));
+    }
+
     @Test
     void returnedIdentifiersMustMatchTheLatestUpload() {
         upload(DATASET, true);
@@ -375,6 +399,22 @@ class ConformanceChecksTest {
 
         assertThat(requestAndRespond("S1 S2", twoEquipments)).extracting(Finding::testCaseId, Finding::detail).contains(tuple(
                 "T-DAT-05", "TRANSPORT_EQUIPMENT: registered [EQ1|PL|TE|1] but the data set contains [EQ1|PL|TE|, EQ1|PL|TE|]."));
+    }
+
+    @Test
+    void identifierAnUploadMayOmitIsNotComparedUnlessUploaded() {
+        upload(DATASET, true);
+
+        assertThat(requestAndRespond("S1 S2", FULL_RESPONSE.replace("</vehicle>", "<kind>31</kind></vehicle>"))).isEmpty();
+    }
+
+    @Test
+    void uploadedIdentifierAnUploadMayOmitMustMatchTheReturnedDataSet() {
+        upload(DATASET.replace("</vehicle>", "<kind>31</kind></vehicle>"), true);
+
+        assertThat(requestAndRespond("S1 S2", FULL_RESPONSE.replace("</vehicle>", "<kind>32</kind></vehicle>")))
+                .extracting(Finding::testCaseId, Finding::detail)
+                .containsExactly(tuple("T-DAT-05", "TRANSPORT_MEANS_TYPE: registered [31] but the data set contains [32]."));
     }
 
     @Test
@@ -634,6 +674,58 @@ class ConformanceChecksTest {
 
         assertThat(exchange(second)).extracting(Finding::testCaseId, Finding::detail)
                 .containsExactly(tuple("T-ALL-03", "The AS4 message ID " + first.as4MessageId() + " was already used."));
+    }
+
+    @Test
+    void reusedMessageInstanceIdFailsUniquenessWhateverItsCase() {
+        String messageId = "3f2c8a51-7d4e-4b9a-8c1f-0e6d5b4a3c21";
+        exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), messageId), T0));
+
+        assertThat(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), messageId), T0)))
+                .extracting(Finding::testCaseId, Finding::detail).containsExactly(tuple("T-ALL-03",
+                        "The message instance ID " + messageId + " was already used by an earlier message."));
+        assertThat(details(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET),
+                messageId.toUpperCase()), T0)))).containsExactly(
+                "The message instance ID " + messageId.toUpperCase() + " was already used by an earlier message.");
+    }
+
+    @Test
+    void responseReusingTheMessageInstanceIdOfItsRequestFailsUniqueness() {
+        MessageRecord request = send(dataRequest("req-1", "S1"), T0);
+        String messageId = FORMAT.parse(request).messageId().orElseThrow();
+
+        assertThat(exchange(answer(request, withMessageId(errorResponse(DATA_ERROR, "req-1"), messageId), T0)))
+                .extracting(Finding::testCaseId, Finding::detail).containsExactly(tuple("T-ALL-03",
+                        "The message instance ID " + messageId + " was already used by an earlier message."));
+    }
+
+    @Test
+    void messagesWithoutMessageInstanceIdAreNotCheckedForItsUniqueness(@TempDir Path dir) {
+        String withoutMessageId = Fixtures.identifierUpload(DATASET_ID, DATASET).replaceFirst(" messageId=\"[^\"]*\"", "");
+        assertThat(exchange(fromPlatform(withoutMessageId, T0))).isEmpty();
+        assertThat(exchange(fromPlatform(withoutMessageId, T0))).extracting(Finding::detail)
+                .containsExactly("The request ID " + FORMAT.parse(fromPlatform(withoutMessageId, T0)).requestId().orElseThrow()
+                        + " was already used by an earlier identifier upload.");
+
+        MessageHistory withoutField = new MessageHistory(Format.load(Fixtures.formatCopy(dir, "format.properties",
+                properties -> properties.replaceFirst("field.messageId=.*\n", ""))));
+        for (int i = 0; i < 2; i++) {
+            String upload = withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "same");
+            assertThat(ConformanceChecks.checkAndAppend(fromPlatform(upload, T0), withoutField, CONTEXT).findings()).isEmpty();
+        }
+    }
+
+    @Test
+    void prunedMessagesNoLongerReserveTheirMessageInstanceId() {
+        exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "old"), T0));
+        exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "recent"), T0.plusSeconds(200)));
+
+        history.prune(T0.plusSeconds(100));
+
+        assertThat(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "old"), T0.plusSeconds(201))))
+                .isEmpty();
+        assertThat(ids(exchange(fromPlatform(withMessageId(Fixtures.identifierUpload(DATASET_ID, DATASET), "recent"),
+                T0.plusSeconds(201))))).containsExactly("T-ALL-03");
     }
 
     @Test

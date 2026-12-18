@@ -22,8 +22,8 @@ You need: the platform's normal user interface (or API) and the terminal where t
 | DS4 | Air | [ds4-air.md](ds4-air.md) | Profile P04 |
 
 A dangerous goods variant can run in addition to its base data set or on its own. If your platform can import XML, you can
-import `formats/<version>/testdata/<name>.xml` (e.g. `formats/ri-v0.5/testdata/ds1-road-dg.xml`) instead of typing
-the values.
+import `formats/<version>/testdata/<name>.xml` (e.g. `formats/xm-v1.0-beta/testdata/ds1-road-dg.xml`) instead of typing
+the values. In `xm-v1.0-beta`, this file holds the data set element as a data response carries it.
 
 [datasets.yml](datasets.yml) holds what the runner needs to know about each data set. To choose the data sets of a
 run, set `datasets:` in your platform's `tst.yml` (default: `[DS1]`), or name them for one run, which overrides
@@ -51,7 +51,7 @@ sends requests to your platform and waits for the answers; you don't need to do 
 | 1 | *create the data set ... enter the data set ID* | Create a new transport document (eFTI data set) with the values of the data set, exactly as given, including the identifier of the transport means with its deliberate typo and the umlauts (don't replace them, e.g. `ö` by `oe`). Do **not** sign it as the carrier. Type the data set ID your platform shows into the runner's terminal and press Enter. | Nothing yet. The data set is a draft: the platform must refuse to hand it out to the gate (it answers the runner's request with an error). | Choose the data set in the dropdown if needed, click **Create**, and paste the ID shown into the terminal. |
 | 2 | *apply the carrier signature* | Acting as the carrier who takes over the goods, sign the document. | Activate the data set and send its identifiers (transport means, dates, mode of transport, ...) to the gate. | Click the **Carrier signature** button |
 | 3 | *correct the identifier of the transport means from ... to ...* | Correct the value as the runner says. Change nothing else. | Send the complete, updated identifier set to the gate. Then answer the runner's data requests and follow-up messages. | Replace the value in the data set's XML, click **Update**. |
-| 4 | *apply the consignee signature* | Acting as the consignee who receives the goods, sign the document. | Send the identifiers again, now with the actual delivery date (= time of this signature). Keep answering data requests. | Click the **Consignee signature** button |
+| 4 | *apply the consignee signature* | Acting as the consignee who receives the goods, sign the document. | Send the identifiers again, now with the actual delivery date (= date of this signature). Keep answering data requests. | Click the **Consignee signature** button |
 
 After steps 2 to 4, the runner continues by itself as soon as the platform sends the expected identifiers. An upload
 with other values, or one the gate rejects, does not count: the runner prints why and keeps waiting, so that you can

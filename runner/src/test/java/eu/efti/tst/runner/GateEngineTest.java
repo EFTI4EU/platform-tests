@@ -8,6 +8,7 @@ import eu.efti.tst.domibus.DomibusException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -42,6 +43,7 @@ class GateEngineTest {
         final Deque<String> statuses = new ArrayDeque<>();
         final Set<String> statusNotQueryable = new HashSet<>();
         int markFailures;
+        Instant sentAt = T0;
 
         void add(MessageRecord record) {
             incoming.put(record.as4MessageId(), record);
@@ -57,7 +59,7 @@ class GateEngineTest {
         public MessageRecord submit(String conversationId, String refToMessageId, String payloadXml) {
             submitted.add(payloadXml);
             failIfQueued();
-            return new MessageRecord(UUID.randomUUID() + "@gate", T0, MessageRecord.Direction.TO_PLATFORM,
+            return new MessageRecord(UUID.randomUUID() + "@gate", sentAt, MessageRecord.Direction.TO_PLATFORM,
                     Fixtures.GATE_PARTY, Fixtures.PLATFORM_PARTY, conversationId, refToMessageId, payloadXml);
         }
 
@@ -131,6 +133,19 @@ class GateEngineTest {
             assertThat(status.success()).isFalse();
             assertThat(status.status()).contains(FORMAT.invalidRequestStatus());
             assertThat(status.description()).hasValueSatisfying(description -> assertThat(description).contains("UUID version 4"));
+        });
+    }
+
+    @Test
+    void uploadWithoutRequestIdIsAnsweredUnderANewRequestId() {
+        transport.add(fromPlatform(Fixtures.identifierUpload(DATASET_ID, DS1)
+                .replaceFirst("(?s)<ram:RequestedSpecifiedQuery>.*?</ram:RequestedSpecifiedQuery>", ""), T0));
+
+        engine.poll();
+
+        assertThat(uploadStatuses()).singleElement().satisfies(status -> {
+            assertThat(status.requestId()).isPresent();
+            assertThat(FORMAT.validateSchema(status.record().payload())).isEmpty();
         });
     }
 
@@ -237,6 +252,7 @@ class GateEngineTest {
 
     @Test
     void requestPendingWhenSendingFailsIsNotOverdueAtStop() {
+        transport.sentAt = T0.minus(CONTEXT.responseTimeout()).minusSeconds(1);
         request();
         assertThat(engine.overdueAtStop()).extracting(finding -> finding.testCaseId()).containsExactly(TestCaseIds.ALL_04);
 

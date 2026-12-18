@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<dataResponse xmlns="urn:tst:mini:messages" requestId="{{requestId}}" status="200">
+<dataResponse xmlns="urn:tst:mini:messages" messageId="{{messageId}}" requestId="{{requestId}}" status="200">
   {{{dataset}}}
 </dataResponse>

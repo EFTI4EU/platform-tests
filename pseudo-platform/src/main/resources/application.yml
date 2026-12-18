@@ -4,9 +4,10 @@ platform:
   ws-plugin-url: http://localhost:18080/domibus/services/wsplugin
   ws-plugin-user: pseudoplatform_ws
   ws-plugin-password: test123
+  # AS4 party IDs, also used as platform and gate identifier in the UILs of the identifier uploads and success responses
   own-party-id: pseudoplatform
   gate-party-id: tstgate
-  format-dir: ../formats/ri-v0.5
+  format-dir: ../formats/xm-v1.0-beta
   poll-interval: 1s
 
 server:

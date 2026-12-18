@@ -1,7 +1,7 @@
 # Example run configuration for the local stack (deploy/) and the pseudo platform.
 # Relative paths are resolved against the folder of this file. Credentials are the local test users only.
 
-formatDir: ../formats/ri-v0.5
+formatDir: ../formats/xm-v1.0-beta
 outputDir: target/tst-report
 
 # WS plugin of the gate's Domibus domain

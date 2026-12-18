@@ -8,7 +8,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -68,6 +67,7 @@ public final class MessageHistory {
     private final Map<ParsedMessage, List<ParsedMessage>> allResponsesByRequest = new HashMap<>();
     private final Map<String, ParsedMessage> acceptedUploadByDataset = new HashMap<>();
     private final Set<String> platformAs4MessageIds = new HashSet<>();
+    private final Set<String> messageIds = new HashSet<>();
 
     public MessageHistory(Format format) {
         this.format = format;
@@ -86,9 +86,9 @@ public final class MessageHistory {
         return ofAnsweredKind && isFromPlatform(response) != isFromPlatform(request);
     }
 
-    /** Data set IDs are UUIDs, which are case-insensitive (RFC 9562). */
-    private static String datasetKey(String datasetId) {
-        return datasetId.toLowerCase(Locale.ROOT);
+    /** Data set IDs and message instance IDs are UUIDs, which are case-insensitive (RFC 9562). */
+    private static String uuidKey(String uuid) {
+        return uuid.toLowerCase(Locale.ROOT);
     }
 
     private static <K> void index(Map<K, List<ParsedMessage>> index, K key, ParsedMessage message) {
@@ -102,6 +102,14 @@ public final class MessageHistory {
 
     public Format format() {
         return format;
+    }
+
+    /** Records the IDs of the message that the uniqueness checks look up. */
+    private void indexIds(ParsedMessage message) {
+        if (isFromPlatform(message) && message.record().as4MessageId() != null) {
+            platformAs4MessageIds.add(message.record().as4MessageId());
+        }
+        message.messageId().map(MessageHistory::uuidKey).ifPresent(messageIds::add);
     }
 
     /** Runs the action while no other thread can access the history. */
@@ -156,7 +164,7 @@ public final class MessageHistory {
                 request.ifPresent(answered -> {
                     responseByRequest.put(answered, message);
                     if (message.kind() == MessageKind.UPLOAD_STATUS && message.success()) {
-                        answered.datasetId().ifPresent(datasetId -> acceptedUploadByDataset.put(datasetKey(datasetId), answered));
+                        answered.datasetId().ifPresent(datasetId -> acceptedUploadByDataset.put(uuidKey(datasetId), answered));
                     }
                 });
             }
@@ -165,9 +173,7 @@ public final class MessageHistory {
                 Optional.ofNullable(message.record().conversationId()).ifPresent(id -> index(requestsByConversation, id, message));
                 format.acceptedEchoes(message).forEach(echo -> index(requestsByEcho, new EchoKey(message.kind(), echo), message));
             }
-            if (isFromPlatform(message) && message.record().as4MessageId() != null) {
-                platformAs4MessageIds.add(message.record().as4MessageId());
-            }
+            indexIds(message);
             messages.add(message);
             return message;
         }
@@ -233,7 +239,7 @@ public final class MessageHistory {
      */
     public Optional<ParsedMessage> latestAcceptedUpload(String datasetId) {
         synchronized (lock) {
-            return Optional.ofNullable(acceptedUploadByDataset.get(datasetKey(datasetId)));
+            return Optional.ofNullable(acceptedUploadByDataset.get(uuidKey(datasetId)));
         }
     }
 
@@ -261,6 +267,13 @@ public final class MessageHistory {
         }
     }
 
+    /** Whether an earlier message of either side carried this message instance ID (compared case-insensitively). */
+    boolean isMessageIdUsed(String messageId) {
+        synchronized (lock) {
+            return messageIds.contains(uuidKey(messageId));
+        }
+    }
+
     /**
      * Removes the messages exchanged before the given time, so that a gate can keep a history of production traffic
      * for an unlimited time. The latest accepted identifier upload of every data set is retained, as it is the
@@ -284,11 +297,8 @@ public final class MessageHistory {
             allResponsesByRequest.keySet().removeIf(pruned);
             removeFrom(allResponsesByRequest, pruned);
             platformAs4MessageIds.clear();
-            messages.stream()
-                    .filter(MessageHistory::isFromPlatform)
-                    .map(message -> message.record().as4MessageId())
-                    .filter(Objects::nonNull)
-                    .forEach(platformAs4MessageIds::add);
+            messageIds.clear();
+            messages.forEach(this::indexIds);
         }
     }
 }

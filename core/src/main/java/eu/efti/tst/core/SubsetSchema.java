@@ -20,21 +20,29 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Element tree of a consignment XSD with the subset annotations of every element. The names of the annotation
+ * Element tree of a consignment XSD with the subset statuses of every element. The names of the annotation
  * elements and attributes and the meaning of the status codes are declared by the format ({@link Annotations}).
+ * Elements are matched by local name, so the elements below the root may be in any namespace.
  *
- * <p>Complex types are shared between contexts (e.g. the postal address of consignor and consignee), and such
- * elements carry one annotation per context. The annotation that applies is the one whose parent ID is the ID of
- * the annotation resolved for the parent element, so statuses are resolved along the path from the root. An element
- * without applicable annotation belongs to no subset in its context, and neither do its descendants. The
- * efti-data-tools library merges all annotations of an element instead, which makes subset filtering
- * over-inclusive for shared types; that is why this model is used.
+ * <p>The statuses come from one of two sources:
+ * <ul>
+ *   <li>Annotations in the {@code xsd:appinfo} of the element declarations. Complex types are shared between contexts
+ *       (e.g. the postal address of consignor and consignee), and such elements carry one annotation per context. The
+ *       annotation that applies is the one whose parent ID is the ID of the annotation resolved for the parent
+ *       element, so statuses are resolved along the path from the root. The efti-data-tools library merges all
+ *       annotations of an element instead, which makes subset filtering over-inclusive for shared types; that is why
+ *       this model is used.</li>
+ *   <li>An annotation file with one entry per data element ID, where the XSD documents the ID of every element
+ *       declaration in its {@code xsd:documentation}. An element without documented ID (e.g. the content element of
+ *       a date) has the statuses of its parent.</li>
+ * </ul>
+ * In both cases an element without applicable annotation belongs to no subset in its context, and neither do its
+ * descendants.
  *
- * <p>Only the XSD constructs the eFTI schemas use are supported: named or anonymous complex types of the schema's
- * target namespace with element declarations in (nested) sequences, and simple content. Loading fails for anything
- * else (element references, groups, choices, wildcards, derived complex content, imported complex types with element
- * content, recursive types) and for elements whose annotation cannot be resolved unambiguously, rather than building
- * a wrong element tree.
+ * <p>Only the XSD constructs the eFTI schemas use are supported: named or anonymous complex types with element
+ * declarations in (nested) sequences and choices with one branch, and simple content. Loading fails for anything else
+ * (element references, groups, wildcards, choices between several branches, derived complex content, recursive types)
+ * and for elements whose annotation cannot be resolved unambiguously, rather than building a wrong element tree.
  */
 final class SubsetSchema {
 
@@ -53,12 +61,16 @@ final class SubsetSchema {
     /**
      * Vocabulary of the subset annotations: {@code <element id=".." parentId=".."><subset subsetId=".."
      * status=".."/></element>} (names as given here) in an {@code xsd:appinfo}, the annotation element in no
-     * namespace.
+     * namespace; or the same elements without parent ID as children of the root element of an annotation file.
      *
-     * @param statusByCode meaning of every status code the XSD uses
+     * @param parentId     null if the annotations come from a file
+     * @param statusByCode meaning of every status code the annotations use
+     * @param file         the annotation file, null if the annotations are in the XSD
+     * @param documentedId name of the child element of {@code xsd:documentation} holding the ID of an element
+     *                     declaration; null if the annotations are in the XSD
      */
     record Annotations(String element, String id, String parentId, String subset, String subsetId, String status,
-                       Map<String, Status> statusByCode) {
+                       Map<String, Status> statusByCode, Path file, String documentedId) {
 
         Annotations {
             statusByCode = Map.copyOf(statusByCode);
@@ -113,16 +125,23 @@ final class SubsetSchema {
 
         /**
          * Subsets among the given ones in which this element is an aggregate that must be present if its parent is
-         * present: it is structural there, not repeatable, and has a child that is mandatory or (recursively) such an
-         * aggregate in the same subset. A repeatable aggregate (e.g. packages) may legitimately occur zero times.
+         * present: it is structural there, not repeatable, not set by the platform, and has a child that is mandatory
+         * or (recursively) such an aggregate in the same subset, other than the children the platform sets. A
+         * repeatable aggregate (e.g. packages) may legitimately occur zero times.
+         *
+         * @param path        path of this element as in {@code platformSet}
+         * @param platformSet paths of the elements the platform sets itself
          */
-        Set<String> requiredAggregateIn(Set<String> subsets) {
-            if (repeatable) {
+        Set<String> requiredAggregateIn(Set<String> subsets, String path, Set<String> platformSet) {
+            if (repeatable || platformSet.contains(path)) {
                 return Set.of();
             }
             return subsetsWithStatus(Status.STRUCTURAL, subsets).stream()
-                    .filter(subset -> children.stream().anyMatch(child -> child.statusBySubset.get(subset) == Status.MANDATORY
-                            || !child.requiredAggregateIn(Set.of(subset)).isEmpty()))
+                    .filter(subset -> children.stream().anyMatch(child -> {
+                        String childPath = path + "/" + child.name;
+                        return !platformSet.contains(childPath) && (child.statusBySubset.get(subset) == Status.MANDATORY
+                                || !child.requiredAggregateIn(Set.of(subset), childPath, platformSet).isEmpty());
+                    }))
                     .collect(Collectors.toCollection(TreeSet::new));
         }
     }
@@ -132,6 +151,16 @@ final class SubsetSchema {
             "long", "int", "short", "byte", "nonNegativeInteger", "unsignedLong", "unsignedInt", "unsignedShort", "unsignedByte",
             "positiveInteger");
     private static final Set<String> WHITESPACE_PRESERVING_XSD_TYPES = Set.of("string", "normalizedString");
+
+    /** Statuses of the element declarations below one element, and how those of their children are resolved. */
+    private record Resolved(Map<String, Status> statusBySubset, Context children) {
+    }
+
+    /** How the statuses of the element declarations below one element are resolved. */
+    @FunctionalInterface
+    private interface Context {
+        Resolved resolve(Element declaration, String typeName);
+    }
 
     private final String namespace;
     private final Declaration root;
@@ -159,6 +188,68 @@ final class SubsetSchema {
                 .toList();
     }
 
+    private static Map<String, Status> statuses(Element annotation, Annotations vocabulary, String elementName) {
+        return Xml.childElements(annotation).stream()
+                .filter(child -> child.getLocalName().equals(vocabulary.subset()))
+                .collect(Collectors.toMap(subset -> subset.getAttribute(vocabulary.subsetId()),
+                        subset -> vocabulary.statusOf(subset.getAttribute(vocabulary.status()), elementName), (a, b) -> a));
+    }
+
+    /**
+     * @param applies whether an annotation of a child element applies in the context of the parent element: every
+     *                annotation for the children of the root (which has no annotation), the annotations naming the
+     *                parent's annotation as parent otherwise, none if the parent has no annotation (it belongs to no
+     *                subset in this context, so neither do its children)
+     */
+    private static Context appinfoContext(Predicate<Element> applies, Annotations vocabulary) {
+        return (element, typeName) -> {
+            String name = element.getAttribute("name");
+            List<Element> annotations = subsetAnnotations(element, vocabulary).stream().filter(applies).toList();
+            if (annotations.size() > 1) {
+                throw new IllegalArgumentException("Element " + name + " of type " + typeName + " has "
+                        + annotations.size() + " subset annotations that apply in its context, which is ambiguous");
+            }
+            Predicate<Element> childApplies = annotations.isEmpty()
+                    ? annotation -> false
+                    : annotation -> annotations.getFirst().getAttribute(vocabulary.id())
+                    .equals(annotation.getAttribute(vocabulary.parentId()));
+            return new Resolved(annotations.stream().findFirst().map(annotation -> statuses(annotation, vocabulary, name))
+                    .orElse(Map.of()), appinfoContext(childApplies, vocabulary));
+        };
+    }
+
+    private static Optional<String> documentedId(Element element, String idElement) {
+        return xsdChildren(element, "annotation").stream()
+                .flatMap(annotation -> xsdChildren(annotation, "documentation").stream())
+                .flatMap(documentation -> Xml.childElements(documentation).stream())
+                .filter(child -> child.getLocalName().equals(idElement))
+                .map(child -> child.getTextContent().strip())
+                .findFirst();
+    }
+
+    /** The statuses per data element ID of an annotation file. */
+    private static Map<String, Map<String, Status>> statusesById(Path file, Annotations vocabulary) {
+        return Xml.childElements(Xml.parse(file).getDocumentElement()).stream()
+                .filter(entry -> entry.getLocalName().equals(vocabulary.element()))
+                .collect(Collectors.toMap(entry -> entry.getAttribute(vocabulary.id()),
+                        entry -> statuses(entry, vocabulary, entry.getAttribute(vocabulary.id())), (a, b) -> {
+                            throw new IllegalArgumentException(file + " has more than one entry for a data element");
+                        }));
+    }
+
+    /**
+     * @param parent the statuses of the parent element, empty for the children of the root (which has none)
+     */
+    private static Context fileContext(Optional<Map<String, Status>> parent, Map<String, Map<String, Status>> statusesById,
+                                       String idElement) {
+        return (element, typeName) -> {
+            Map<String, Status> statuses = parent.filter(Map::isEmpty).isPresent() ? Map.of()
+                    : documentedId(element, idElement).map(id -> statusesById.getOrDefault(id, Map.of()))
+                    .orElse(parent.orElse(Map.of()));
+            return new Resolved(statuses, fileContext(Optional.of(statuses), statusesById, idElement));
+        };
+    }
+
     private static String typeKey(String namespace, String name) {
         return "{" + Objects.requireNonNullElse(namespace, "") + "}" + name;
     }
@@ -183,7 +274,10 @@ final class SubsetSchema {
         return new IllegalArgumentException("xsd:" + construct.getLocalName() + " in " + context + " is not supported");
     }
 
-    /** The element declarations of a content model, which may only consist of (nested) sequences. */
+    /**
+     * The element declarations of a content model, which may only consist of (nested) sequences and choices with one
+     * branch.
+     */
     private static List<Element> particles(Element model, String context) {
         List<Element> elements = new ArrayList<>();
         for (Element child : xsdChildren(model)) {
@@ -193,6 +287,12 @@ final class SubsetSchema {
                         throw unsupported(child, context + " (element reference " + child.getAttribute("ref") + ")");
                     }
                     elements.add(child);
+                }
+                case "choice" -> {
+                    if (xsdChildren(child).stream().filter(branch -> !branch.getLocalName().equals("annotation")).count() > 1) {
+                        throw unsupported(child, context + " (more than one branch)");
+                    }
+                    elements.addAll(particles(child, context));
                 }
                 case "sequence", "all" -> elements.addAll(particles(child, context));
                 case "annotation", "attribute", "attributeGroup", "anyAttribute", "simpleContent" -> {
@@ -204,7 +304,7 @@ final class SubsetSchema {
     }
 
     /** The complex type with element content of an element declaration, empty if the element has simple content. */
-    private static Optional<Element> complexType(Element element, Map<String, Element> types, String targetNamespace) {
+    private static Optional<Element> complexType(Element element, Map<String, Element> types) {
         String name = element.getAttribute("name");
         if (!element.hasAttribute("type")) {
             return xsdChildren(element, "complexType").stream().findFirst();
@@ -221,10 +321,6 @@ final class SubsetSchema {
         }
         if (type.getLocalName().equals("simpleType") || particles(type, "type " + type.getAttribute("name")).isEmpty()) {
             return Optional.empty();
-        }
-        if (!targetNamespace.equals(namespace)) {
-            throw new IllegalArgumentException("Element " + name + " has the imported complex type " + typeName
-                    + " with element content, which is not supported");
         }
         return Optional.of(type);
     }
@@ -266,14 +362,8 @@ final class SubsetSchema {
         return false;
     }
 
-    /**
-     * @param inContext whether an annotation of a child element applies in the context of the parent element: every
-     *                  annotation for the children of the root (which has no annotation), the annotations naming the
-     *                  parent's annotation as parent otherwise, none if the parent has no annotation (it belongs to no
-     *                  subset in this context, so neither do its children)
-     */
-    private static List<Declaration> declarations(Element type, Predicate<Element> inContext, Map<String, Element> types,
-                                                  String targetNamespace, Annotations vocabulary, Set<Element> typesOnPath) {
+    private static List<Declaration> declarations(Element type, Context context, Map<String, Element> types,
+                                                  Set<Element> typesOnPath) {
         String typeName = type.hasAttribute("name") ? type.getAttribute("name") : "an anonymous type";
         if (typesOnPath.contains(type)) {
             throw new IllegalArgumentException("Type " + typeName + " is recursive, which is not supported");
@@ -282,25 +372,12 @@ final class SubsetSchema {
         path.add(type);
         List<Declaration> declarations = new ArrayList<>();
         for (Element element : particles(type, "type " + typeName)) {
-            String name = element.getAttribute("name");
-            List<Element> annotations = subsetAnnotations(element, vocabulary).stream().filter(inContext).toList();
-            if (annotations.size() > 1) {
-                throw new IllegalArgumentException("Element " + name + " of type " + typeName + " has "
-                        + annotations.size() + " subset annotations that apply in its context, which is ambiguous");
-            }
-            Map<String, Status> statusBySubset = annotations.stream()
-                    .flatMap(annotation -> Xml.childElements(annotation).stream()
-                            .filter(child -> child.getLocalName().equals(vocabulary.subset())))
-                    .collect(Collectors.toMap(subset -> subset.getAttribute(vocabulary.subsetId()),
-                            subset -> vocabulary.statusOf(subset.getAttribute(vocabulary.status()), name), (a, b) -> a));
-            Predicate<Element> childContext = annotations.isEmpty()
-                    ? annotation -> false
-                    : annotation -> annotations.getFirst().getAttribute(vocabulary.id())
-                    .equals(annotation.getAttribute(vocabulary.parentId()));
-            List<Declaration> children = complexType(element, types, targetNamespace)
-                    .map(childType -> declarations(childType, childContext, types, targetNamespace, vocabulary, path))
+            Resolved resolved = context.resolve(element, typeName);
+            List<Declaration> children = complexType(element, types)
+                    .map(childType -> declarations(childType, resolved.children(), types, path))
                     .orElse(List.of());
-            declarations.add(new Declaration(name, isRepeatable(element), valueType(element, types), statusBySubset, children));
+            declarations.add(new Declaration(element.getAttribute("name"), isRepeatable(element), valueType(element, types),
+                    resolved.statusBySubset(), children));
         }
         return List.copyOf(declarations);
     }
@@ -361,7 +438,7 @@ final class SubsetSchema {
     }
 
     private static void collectViolations(Element element, Declaration declaration, String path, Set<String> subsets,
-                                          List<String> violations) {
+                                          Set<String> platformSet, List<String> violations) {
         List<Element> children = Xml.childElements(element);
         List<Node> comparable = children.stream().map(SubsetSchema::withoutIndentation).toList();
         for (int i = 0; i < children.size(); i++) {
@@ -375,15 +452,15 @@ final class SubsetSchema {
             if (comparable.subList(0, i).stream().anyMatch(comparable.get(i)::isEqualNode)) {
                 violations.add(childPath + " occurs more than once with identical content");
             }
-            collectViolations(child, childDeclaration.get(), childPath, subsets, violations);
+            collectViolations(child, childDeclaration.get(), childPath, subsets, platformSet, violations);
         }
         for (Declaration childDeclaration : declaration.children) {
+            String childPath = path + "/" + childDeclaration.name;
             Set<String> mandatoryIn = childDeclaration.subsetsWithStatus(Status.MANDATORY, subsets);
-            Set<String> aggregateIn = childDeclaration.requiredAggregateIn(subsets);
+            Set<String> aggregateIn = childDeclaration.requiredAggregateIn(subsets, childPath, platformSet);
             if (mandatoryIn.isEmpty() && aggregateIn.isEmpty()) {
                 continue;
             }
-            String childPath = path + "/" + childDeclaration.name;
             List<Element> present = children.stream().filter(c -> c.getLocalName().equals(childDeclaration.name)).toList();
             if (present.isEmpty()) {
                 violations.add(childPath + (mandatoryIn.isEmpty()
@@ -395,32 +472,45 @@ final class SubsetSchema {
         }
     }
 
+    /** The declaration of the child element with the given name of an element declaration. */
+    private static Element childDeclaration(Element parent, String name, Map<String, Element> types) {
+        return complexType(parent, types).stream()
+                .flatMap(type -> particles(type, "type " + type.getAttribute("name")).stream())
+                .filter(child -> child.getAttribute("name").equals(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Element " + parent.getAttribute("name")
+                        + " declares no child element " + name));
+    }
+
     /**
+     * @param rootPath names of the elements from a global element of the XSD to the root element, separated by '/';
+     *                 the namespace of the root element is the target namespace of the schema declaring it
      * @throws IllegalArgumentException if the XSD lacks the root element, uses an unsupported construct (see above)
      *                                  or a status code without meaning
      */
-    static SubsetSchema load(Path xsd, String rootElementName, Annotations vocabulary) {
+    static SubsetSchema load(Path xsd, String rootPath, Annotations vocabulary) {
         Element schema = Xml.parse(xsd).getDocumentElement();
-        String namespace = schema.getAttribute("targetNamespace");
-        Element rootElement = xsdChildren(schema, "element").stream()
-                .filter(element -> element.getAttribute("name").equals(rootElementName))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(xsd + " declares no element " + rootElementName));
-        List<Declaration> children;
+        List<String> names = List.of(rootPath.split("/"));
         try {
             Map<String, Element> types = new HashMap<>();
             collectTypes(xsd, schema, types, new HashSet<>());
-            children = complexType(rootElement, types, namespace)
-                    .map(type -> declarations(type, annotation -> true, types, namespace, vocabulary, Set.of()))
+            Element rootElement = xsdChildren(schema, "element").stream()
+                    .filter(element -> element.getAttribute("name").equals(names.getFirst()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No global element " + names.getFirst()));
+            for (String name : names.subList(1, names.size())) {
+                rootElement = childDeclaration(rootElement, name, types);
+            }
+            Context context = vocabulary.file() == null ? appinfoContext(annotation -> true, vocabulary)
+                    : fileContext(Optional.empty(), statusesById(vocabulary.file(), vocabulary), vocabulary.documentedId());
+            List<Declaration> children = complexType(rootElement, types)
+                    .map(type -> declarations(type, context, types, Set.of()))
                     .orElse(List.of());
+            return new SubsetSchema(rootElement.getOwnerDocument().getDocumentElement().getAttribute("targetNamespace"),
+                    new Declaration(names.getLast(), false, ValueType.TEXT, Map.of(), children));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(xsd + ": " + e.getMessage(), e);
         }
-        return new SubsetSchema(namespace, new Declaration(rootElementName, false, ValueType.TEXT, Map.of(), children));
-    }
-
-    String namespace() {
-        return namespace;
     }
 
     boolean isRoot(Element element) {
@@ -430,16 +520,6 @@ final class SubsetSchema {
     /** Removes every descendant of the root element that belongs to none of the subsets. */
     void filter(Element rootElement, Set<String> subsets) {
         retain(rootElement, root, declaration -> declaration.inAnyOf(subsets));
-    }
-
-    /** Removes every descendant of the root element that belongs to none of the subsets or is optional in all of them. */
-    void retainNotOmissible(Element rootElement, Set<String> subsets) {
-        retain(rootElement, root, declaration -> declaration.inAnyOf(subsets) && !declaration.optionalInAll(subsets));
-    }
-
-    /** Removes every descendant of the root element that this schema does not declare. */
-    void dropUndeclared(Element rootElement) {
-        retain(rootElement, root, declaration -> true);
     }
 
     /** Paths of the descendants of the root element that belong to none of the subsets (not of their descendants). */
@@ -458,13 +538,19 @@ final class SubsetSchema {
      *   <li>elements that are mandatory in one of the subsets are present and non-empty if their
      *       parent is present;</li>
      *   <li>aggregates (structural elements) that hold mandatory elements of one of the subsets, directly or via
-     *       further such aggregates, are present if their parent is present, unless they are repeatable.</li>
+     *       further such aggregates, are present if their parent is present, unless they are repeatable or the
+     *       platform sets them itself.</li>
      * </ul>
      * Conditional elements are not checked.
+     *
+     * @param platformSet paths (local names below the root) of the elements the platform sets itself depending on the
+     *                    progress of the transport, e.g. signatures, which may therefore be absent
      */
-    List<String> compositionViolations(Element rootElement, Set<String> subsets) {
+    List<String> compositionViolations(Element rootElement, Set<String> subsets, Set<String> platformSet) {
+        String rootPath = "/" + root.name;
         List<String> violations = new ArrayList<>();
-        collectViolations(rootElement, root, "/" + root.name, subsets, violations);
+        collectViolations(rootElement, root, rootPath, subsets,
+                platformSet.stream().map(path -> rootPath + "/" + path).collect(Collectors.toSet()), violations);
         return violations;
     }
 
@@ -490,22 +576,42 @@ final class SubsetSchema {
         return current.map(Declaration::valueType).orElse(ValueType.TEXT);
     }
 
+    /** The declarations of the element at the path (local names below the root) and its ancestors, empty if undeclared. */
+    private Optional<List<Declaration>> declarationsAlong(List<String> path) {
+        List<Declaration> declarations = new ArrayList<>();
+        Declaration current = root;
+        for (String name : path) {
+            Optional<Declaration> child = current.child(name);
+            if (child.isEmpty()) {
+                return Optional.empty();
+            }
+            current = child.get();
+            declarations.add(current);
+        }
+        return Optional.of(declarations);
+    }
+
+    /** Whether the schema declares an element at the path (local names below the root). */
+    boolean declares(List<String> path) {
+        return declarationsAlong(path).isPresent();
+    }
+
+    /**
+     * Whether the element at the path (local names below the root) and each of its ancestors belong to some of the
+     * subsets and none of them is optional in all of those, so that a platform may not omit it.
+     */
+    boolean requiredIn(List<String> path, Set<String> subsets) {
+        return declarationsAlong(path).filter(declarations -> declarations.stream()
+                .allMatch(declaration -> declaration.inAnyOf(subsets) && !declaration.optionalInAll(subsets))).isPresent();
+    }
+
     /**
      * Whether the element at the path (local names below the root) or one of its ancestors is optional in all of
      * the subsets it belongs to, so that a platform may omit it.
      */
     boolean optionalInAll(List<String> path, Set<String> subsets) {
-        Declaration current = root;
-        for (String name : path) {
-            Optional<Declaration> child = current.child(name);
-            if (child.isEmpty()) {
-                return false;
-            }
-            current = child.get();
-            if (current.optionalInAll(subsets)) {
-                return true;
-            }
-        }
-        return false;
+        return declarationsAlong(path)
+                .filter(declarations -> declarations.stream().anyMatch(declaration -> declaration.optionalInAll(subsets)))
+                .isPresent();
     }
 }

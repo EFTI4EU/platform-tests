@@ -33,16 +33,16 @@ A pushed dry cargo barge without engine carries the goods from the port of Duisb
 | Consignor - postcode | `47119` |
 | Consignor - street | `TST Synthetic Hafenkai Ruhrort-Süd` |
 | Gross weight of the consignment (eFTI41) | `850000 KGM` |
-| Dangerous goods indicator (eFTI1451) | `false` |
+| Dangerous goods on board | no (`false`) |
 | Mode of transport (eFTI581) | `8` (inland waterway) |
-| Transport means - ENI vessel number (eFTI618) | `04807132` (deliberate typo), corrected to `04807123` |
+| Transport means - ENI vessel number (eFTI618) | `04807132` (deliberate typo), corrected to `04807123`; scheme agency `6` (UNECE) |
 | Transport means - registration country (eFTI620) | `DE` |
 
 ## Values added by DS3-DG
 
 | Data element | Value |
 |---|---|
-| Dangerous goods indicator (eFTI1451) | `true` instead of `false` |
+| Dangerous goods on board | yes (`true`) instead of no |
 | Consignee - name (eFTI68) | `TST Synthetic Consignee Haven BV` |
 | Consignee - building number | `30` |
 | Consignee - city | `Rotterdam` |
@@ -50,10 +50,10 @@ A pushed dry cargo barge without engine carries the goods from the port of Duisb
 | Consignee - postcode | `3011 AB` |
 | Consignee - street | `Synthetische Havenstraat` |
 | Dangerous goods packages - quantity (eFTI296) | `12` |
-| Dangerous goods packages - danger label (eFTI301) | `3` |
-| Dangerous goods packages - packaging type (eFTI298) | `Steel drum` |
+| Dangerous goods packages - danger label (eFTI301) | `3` (language `en`) |
+| Dangerous goods packages - packaging type (eFTI298) | `Steel drum` (language `en`) |
 | Dangerous goods - gross weight (eFTI238) | `420 KGM` |
 | Dangerous goods - packing group (eFTI236) | `II` |
-| Dangerous goods - proper shipping name (eFTI251) | `PAINT` |
-| Dangerous goods - technical name (eFTI235) | `PAINT` |
+| Dangerous goods - proper shipping name (eFTI251) | `PAINT` (language `en`) |
+| Dangerous goods - technical name (eFTI235) | `PAINT` (language `en`) |
 | Dangerous goods - UN number (eFTI232) | `1263` |

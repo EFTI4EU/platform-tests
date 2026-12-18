@@ -77,14 +77,16 @@ final class NegativeCases {
     }
 
     /**
-     * Name of the attribute or element carrying the request ID in a response of the format, read from the format's
-     * error response template, since the Java code does not name XML elements.
+     * Name of the attribute or element carrying the request ID in a response of the format, or of the element enclosing
+     * it if the request ID element is its first content (a response may omit both), read from the format's error
+     * response template, since the Java code does not name XML elements.
      */
     private static Optional<String> requestIdName(Format format) {
         String response = format.render("data-response-error", Map.of("requestId", MARKER, "status", "", "description", ""));
-        Matcher matcher = Pattern.compile("([\\w.:-]+)\\s*=\\s*[\"']" + MARKER + "|<([\\w.:-]+)[^>]*>\\s*" + MARKER).matcher(response);
+        Matcher matcher = Pattern.compile("([\\w.:-]+)\\s*=\\s*[\"']" + MARKER
+                + "|(?:<([\\w.:-]+)[^>]*>\\s*)?<([\\w.:-]+)[^>]*>\\s*" + MARKER).matcher(response);
         return matcher.find()
-                ? Stream.of(matcher.group(1), matcher.group(2)).filter(Objects::nonNull)
+                ? Stream.of(matcher.group(1), matcher.group(2), matcher.group(3)).filter(Objects::nonNull)
                 .map(name -> name.substring(name.indexOf(':') + 1)).findFirst()
                 : Optional.empty();
     }

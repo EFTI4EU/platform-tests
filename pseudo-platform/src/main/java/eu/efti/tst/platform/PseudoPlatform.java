@@ -86,7 +86,7 @@ public class PseudoPlatform {
     private void upload(DataSet dataSet, String testCaseId) {
         String requestId = UUID.randomUUID().toString();
         send(properties.gatePartyId(), MessageRecord.conversationIdFor(testCaseId), null,
-                behaviour.identifierUpload(requestId, dataSet));
+                behaviour.identifierUpload(requestId, properties.gatePartyId(), properties.ownPartyId(), dataSet));
     }
 
     private void apply(DataSet dataSet) {
@@ -165,7 +165,7 @@ public class PseudoPlatform {
         }
         if (!answeredIds.contains(id)) {
             try {
-                behaviour.answer(message, dataSets, messages, toggles)
+                behaviour.answer(message, properties.gatePartyId(), properties.ownPartyId(), dataSets, messages, toggles)
                         .ifPresent(answer -> send(received.fromParty(), received.conversationId(), id, answer));
             } catch (RuntimeException e) {
                 boolean retry = e instanceof DomibusException domibusError && !domibusError.mayHaveBeenDelivered();

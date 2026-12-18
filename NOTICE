@@ -6,6 +6,17 @@ listed below, which keep their own license.
 Third-party files in this repository
 ------------------------------------
 
+formats/xm-v1.0-beta/xsd/
+  Unchanged copies of the semantic XML schemas of the eFTI Exchange Message XML schema V1.0.0 Beta
+  (https://code.europa.eu/efti-implementation-resources/efti-xm-xml-schema), (c) European Union, 2026, licensed under
+  the Creative Commons Attribution 4.0 International (CC BY 4.0) licence
+  (https://creativecommons.org/licenses/by/4.0/). The schema corresponds to Delegated Regulation (EU) 2024/2024.
+
+formats/xm-v1.0-beta/subsets.xml
+  Derived from the subset map of the same schema release (subsets of each data element, CC BY 4.0, converted to
+  another format) and from the subset annotations of the XML schemas of the eFTI4EU reference implementation
+  (status of each data element in a subset, Apache License, Version 2.0).
+
 formats/ri-v0.5/xsd/
   Unchanged copies of the XML schemas of the eFTI4EU reference implementation
   (https://github.com/EFTI4EU/reference-implementation), licensed under the Apache License, Version 2.0.

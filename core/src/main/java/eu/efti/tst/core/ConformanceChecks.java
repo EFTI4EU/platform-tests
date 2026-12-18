@@ -2,6 +2,7 @@ package eu.efti.tst.core;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -19,29 +20,32 @@ import java.util.function.Supplier;
  * <p>Covered test cases and the limits of their data-independent evaluation:
  * <ul>
  *   <li>T-DAT-01: well-formed, without bytes that are invalid in its encoding, a message of the format, valid
- *       against the XSD, plus the format's Schematron rules attributed to T-DAT-01 (e.g. the data set ID is a
- *       UUID v4, a date is real and matches its format code).</li>
+ *       against the XSD of its message kind, plus the format's Schematron rules attributed to T-DAT-01 (e.g. the
+ *       data set ID is a UUID v4, a date is real and matches its format code).</li>
  *   <li>T-DAT-02: the format's Schematron status rules; the gate and platform identifiers and the data set ID are
  *       compared with the context or the request if the format exposes them in the platform's message. The message
- *       timestamp tolerance is not checked (the format has no message timestamp).</li>
+ *       timestamp, if the format has one, lies within {@link #TIMESTAMP_TOLERANCE} of the time of the record.</li>
  *   <li>T-DAT-03: the format's Schematron rules (mode of transport and dangerous goods indicator present). Whether
  *       every identifier the data set holds is uploaded needs the data set and is checked via T-DAT-05.</li>
  *   <li>T-DAT-04: no element outside the requested subsets; no sibling elements with identical content; mandatory
  *       elements of a requested subset present and non-empty if their parent is present; non-repeatable aggregates
- *       that hold such mandatory elements present if their parent is present. Conditional elements and business
- *       rules are not checked.</li>
+ *       that hold such mandatory elements present if their parent is present, unless the platform sets them itself
+ *       (signatures). Conditional elements and business rules are not checked.</li>
  *   <li>T-DAT-05: the identifier values in a returned data set equal those of the identifier upload for the data set
  *       that the gate side accepted last (uploads it rejected do not count), including values the platform sets
  *       during the lifecycle (e.g. the carrier acceptance date). A response may lack an identifier that is outside
- *       the requested subsets or optional in all of them, and fields of composite identifier values; any other
- *       registered identifier must be present. Without an accepted upload (e.g. if the upload statuses are not appended to the history) the check is
- *       skipped.</li>
+ *       the requested subsets or optional in all of them (judged by the data set element behind each field the
+ *       format declares), and fields of composite identifier values; any other registered identifier must be
+ *       present. An identifier an upload may omit ({@link IdentifierType#required}) is compared only if the upload
+ *       carries it. Without an accepted upload (e.g. if the upload statuses are not appended to the history) the
+ *       check is skipped.</li>
  *   <li>T-ALL-03: each data request and follow-up is answered at most once (see {@link MessageHistory} for the
  *       pairing), a response refers to the request it answers by its AS4 RefToMessageId (eFTI technical guidance,
  *       Annex 1, ch. 3) and echoes its request ID (a response to a request without request ID may carry any or none),
- *       the platform sends no unsolicited responses and no message kinds it is not supposed to send, and its AS4
- *       message IDs and the request IDs of its identifier uploads (the closest equivalent of the message instance ID
- *       eFTI1 in this format; AS4 message IDs are deduplicated by the access point) are unique. A follow-up that is
+ *       the platform sends no unsolicited responses and no message kinds it is not supposed to send, its AS4 message
+ *       IDs and the request IDs of its identifier uploads are unique (AS4 message IDs are deduplicated by the access
+ *       point), and, if the format has a message instance ID (eFTI1), no message of the platform reuses that of an
+ *       earlier message of either side (compared case-insensitively, as it is a UUID). A follow-up that is
  *       not acknowledged within the timeout is reported by {@link #checkOverdue} (TGD 2, 6.2 pairs every follow-up
  *       with an acknowledgement).</li>
  *   <li>T-ALL-04: responses arrive within the timeout (TGD 1, 4.2 sets it for data requests, the test applies it to
@@ -66,6 +70,12 @@ public final class ConformanceChecks {
     private static final Set<String> TEST_RUN_ONLY = Set.of(TestCaseIds.DAT_03, DATASET_COMPOSITION, IDENTIFIER_CONSISTENCY);
     /** What decoding leaves in place of bytes that are invalid in the encoding of a message. */
     private static final String REPLACEMENT_CHARACTER = "\uFFFD";
+    /**
+     * How far the timestamp a message states may deviate from the time of its record (T-DAT-02): covers clock
+     * differences and the time a message is underway (an access point retries a delivery for up to a minute), while
+     * a time zone mistake is off by an hour or more.
+     */
+    public static final Duration TIMESTAMP_TOLERANCE = Duration.ofMinutes(5);
 
     /**
      * Outcome of {@link #checkRoundTrip}.
@@ -130,6 +140,8 @@ public final class ConformanceChecks {
         List<Finding> findings = new ArrayList<>();
         Optional.ofNullable(message.record().as4MessageId()).filter(history::isPlatformAs4MessageIdUsed).ifPresent(id ->
                 findings.add(finding(CORRELATION, message.record(), "The AS4 message ID " + id + " was already used.")));
+        message.messageId().filter(history::isMessageIdUsed).ifPresent(id -> findings.add(finding(CORRELATION,
+                message.record(), "The message instance ID " + id + " was already used by an earlier message.")));
         if (message.kind() == MessageKind.IDENTIFIER_UPLOAD) {
             message.requestId().filter(history::isUploadRequestIdUsed).ifPresent(id -> findings.add(finding(CORRELATION,
                     message.record(), "The request ID " + id + " was already used by an earlier identifier upload.")));
@@ -173,6 +185,11 @@ public final class ConformanceChecks {
                 .filter(id -> !id.equalsIgnoreCase(requested))
                 .ifPresent(id -> findings.add(finding(KNOWN_VALUES, message.record(),
                         "Data set ID " + id + " instead of the requested " + requested + "."))));
+        Instant received = message.record().timestamp().truncatedTo(ChronoUnit.SECONDS);
+        message.timestamp().filter(stated -> Duration.between(stated, received).abs().compareTo(TIMESTAMP_TOLERANCE) > 0)
+                .ifPresent(stated -> findings.add(finding(KNOWN_VALUES, message.record(), "Message timestamp " + stated
+                        + " deviates by more than " + TIMESTAMP_TOLERANCE.toMinutes() + " minutes from the time of receipt "
+                        + received + ".")));
         return findings;
     }
 
@@ -192,11 +209,14 @@ public final class ConformanceChecks {
         if (registeredIdentifiers.isEmpty()) {
             return List.of();
         }
-        IdentifierSet registered = history.format().identifiers(registeredIdentifiers.get());
-        IdentifierSet returned = history.format().identifiers(dataset);
-        IdentifierSet notOmissible = history.format().identifiersNotOmissible(registeredIdentifiers.get(), Set.copyOf(request.subsetIds()));
+        Format format = history.format();
+        IdentifierSet registered = format.identifiers(registeredIdentifiers.get());
+        IdentifierSet returned = format.identifiers(dataset);
+        Set<String> subsets = Set.copyOf(request.subsetIds());
         return Arrays.stream(IdentifierType.values())
-                .flatMap(type -> identifierDeviation(registered.get(type), returned.get(type), notOmissible.holdsValue(type))
+                .filter(type -> type.required() || !registered.get(type).isEmpty())
+                .flatMap(type -> identifierDeviation(registered.get(type), returned.get(type),
+                        format.mustBeReturned(type, registered.get(type), subsets))
                         .map(deviation -> finding(IDENTIFIER_CONSISTENCY, record, type + ": " + deviation)).stream())
                 .toList();
     }

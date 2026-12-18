@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PlatformBehaviourTest {
 
-    private static final Path FORMAT_DIR = Path.of("..", "formats", "ri-v0.5");
+    private static final Path FORMAT_DIR = Path.of("..", "formats", "xm-v1.0-beta");
     private static final Format FORMAT = Format.load(FORMAT_DIR);
     private static final PlatformBehaviour BEHAVIOUR = PlatformBehaviour.load(FORMAT_DIR);
     private static final String DS1 = read(FORMAT_DIR.resolve("testdata/ds1-road.xml"));
@@ -53,7 +53,7 @@ class PlatformBehaviourTest {
                                           String subsetIds) {
         Map<String, String> values = new HashMap<>(Map.of("requestId", requestId,
                 "referencedRequestId", referencedRequestId, "gateId", GATE, "platformId", PLATFORM,
-                "datasetId", datasetId, "subsetIds", subsetIds, "message", "Please check the plate"));
+                "datasetId", datasetId, "subsetIds", subsetIds, "message", "Please check the plate", "attachment", "JVBERi0xLjQ="));
         return parse(FORMAT.render(template, values), MessageRecord.Direction.TO_PLATFORM);
     }
 
@@ -70,13 +70,15 @@ class PlatformBehaviourTest {
     /** Parses the answer and asserts that it is a valid message of the given kind echoing the request ID. */
     private static ParsedMessage answerOf(ParsedMessage request, Map<String, DataSet> dataSets, FaultToggles toggles,
                                           MessageKind expectedKind) {
-        Optional<String> answer = BEHAVIOUR.answer(request, dataSets, lodgedFor(DATASET_ID), toggles);
+        Optional<String> answer = BEHAVIOUR.answer(request, GATE, PLATFORM, dataSets, lodgedFor(DATASET_ID), toggles);
         assertThat(answer).isPresent();
         assertThat(FORMAT.validateSchema(answer.get())).isEmpty();
         assertThat(FORMAT.validateRules(answer.get())).isEmpty();
         ParsedMessage parsed = parse(answer.get(), MessageRecord.Direction.FROM_PLATFORM);
         assertThat(parsed.kind()).isEqualTo(expectedKind);
-        assertThat(parsed.requestId()).isEqualTo(FORMAT.correlationKey(request));
+        // a request without request ID is answered under a new one
+        assertThat(parsed.requestId()).isPresent();
+        FORMAT.correlationKey(request).ifPresent(echoed -> assertThat(parsed.requestId()).contains(echoed));
         return parsed;
     }
 
@@ -95,8 +97,8 @@ class PlatformBehaviourTest {
 
     @Test
     void reportsSchemaErrorsWithLinesOfTheDataSet() {
-        String withUnknownElement = DS1.replace("<grossWeight", "<unknownElement/><grossWeight");
-        int expectedLine = (int) DS1.substring(0, DS1.indexOf("<grossWeight")).lines().count();
+        String withUnknownElement = DS1.replace("<ram:GrossWeightMeasure", "<unknownElement/><ram:GrossWeightMeasure");
+        int expectedLine = (int) DS1.substring(0, DS1.indexOf("<ram:GrossWeightMeasure")).lines().count();
 
         List<String> errors = BEHAVIOUR.validateDataset(withUnknownElement);
 
@@ -106,8 +108,8 @@ class PlatformBehaviourTest {
 
     @Test
     void reportsSchemaErrorsWithLinesOfTheDataSetDespiteWhitespaceBeforeTheXmlDeclaration() {
-        String withUnknownElement = "\n\n  " + DS1.replace("<grossWeight", "<unknownElement/><grossWeight");
-        int expectedLine = (int) DS1.substring(0, DS1.indexOf("<grossWeight")).lines().count() + 2;
+        String withUnknownElement = "\n\n  " + DS1.replace("<ram:GrossWeightMeasure", "<unknownElement/><ram:GrossWeightMeasure");
+        int expectedLine = (int) DS1.substring(0, DS1.indexOf("<ram:GrossWeightMeasure")).lines().count() + 2;
 
         List<String> errors = BEHAVIOUR.validateDataset(withUnknownElement);
 
@@ -126,7 +128,7 @@ class PlatformBehaviourTest {
     void identifierUploadCarriesTheIdentifiersOfTheDataSet() {
         String requestId = UUID.randomUUID().toString();
 
-        String upload = BEHAVIOUR.identifierUpload(requestId, new DataSet(DATASET_ID, DS1, DataSet.Status.ACTIVE));
+        String upload = BEHAVIOUR.identifierUpload(requestId, GATE, PLATFORM, new DataSet(DATASET_ID, DS1, DataSet.Status.ACTIVE));
 
         assertThat(FORMAT.validateSchema(upload)).isEmpty();
         assertThat(FORMAT.validateRules(upload)).isEmpty();
@@ -134,7 +136,9 @@ class PlatformBehaviourTest {
         assertThat(parsed.kind()).isEqualTo(MessageKind.IDENTIFIER_UPLOAD);
         assertThat(parsed.requestId()).contains(requestId);
         assertThat(parsed.datasetId()).contains(DATASET_ID);
-        assertThat(FORMAT.identifiers(parsed.identifiers().orElseThrow())).isEqualTo(FORMAT.identifiers(DS1));
+        assertThat(parsed.gateId()).contains(GATE);
+        assertThat(parsed.platformId()).contains(PLATFORM);
+        assertThat(FORMAT.identifiers(parsed.identifiers().orElseThrow())).isEqualTo(FORMAT.identifiers(FORMAT.deriveIdentifiers(DS1)));
     }
 
     @Test
@@ -143,10 +147,10 @@ class PlatformBehaviourTest {
 
         assertThat(BEHAVIOUR.validateDataset(signed)).isEmpty();
         assertThat(FORMAT.identifiers(signed).get(IdentifierType.ACTUAL_DELIVERY_DATE))
-                .containsExactly("2026-09-16T12:35:00Z|205");
-        String upload = BEHAVIOUR.identifierUpload("r1", new DataSet(DATASET_ID, signed, DataSet.Status.INACTIVE));
+                .containsExactly("20260916|102");
+        String upload = BEHAVIOUR.identifierUpload("r1", GATE, PLATFORM, new DataSet(DATASET_ID, signed, DataSet.Status.INACTIVE));
         assertThat(FORMAT.identifiers(parse(upload, MessageRecord.Direction.FROM_PLATFORM).identifiers().orElseThrow())
-                .get(IdentifierType.ACTUAL_DELIVERY_DATE)).containsExactly("2026-09-16T12:35:00Z|205");
+                .get(IdentifierType.ACTUAL_DELIVERY_DATE)).containsExactly("20260916|102");
     }
 
     @Test
@@ -156,7 +160,7 @@ class PlatformBehaviourTest {
 
         assertThat(BEHAVIOUR.validateDataset(signedTwice)).isEmpty();
         assertThat(FORMAT.identifiers(signedTwice).get(IdentifierType.ACTUAL_DELIVERY_DATE))
-                .containsExactly("2026-09-17T08:05:00Z|205");
+                .containsExactly("20260917|102");
         assertThat(FORMAT.identifiers(signedTwice).get(IdentifierType.TRANSPORT_MEANS))
                 .isEqualTo(FORMAT.identifiers(DS1).get(IdentifierType.TRANSPORT_MEANS));
     }
@@ -226,24 +230,24 @@ class PlatformBehaviourTest {
     }
 
     @Test
-    void answersDataRequestWithoutRequestIdWithBadRequestWithoutRequestId() {
+    void answersDataRequestWithoutRequestIdWithBadRequestUnderANewRequestId() {
         ParsedMessage request = received("data-request-missing-request-id", DATASET_ID, "EU01");
 
         ParsedMessage response = dataResponse(request, dataSets(DataSet.Status.ACTIVE), FaultToggles.NONE);
 
-        assertThat(response.requestId()).isEmpty();
+        assertThat(response.description()).hasValueSatisfying(text -> assertThat(text).contains("Missing request ID"));
         assertThat(response.status()).contains(FORMAT.invalidRequestStatus());
         assertThat(response.dataset()).isEmpty();
     }
 
     @Test
-    void answersMessagesThatAreNotOfTheFormatWithBadRequestWithoutRequestId() {
+    void answersMessagesThatAreNotOfTheFormatWithBadRequestUnderANewRequestId() {
         for (String template : List.of("data-request-not-well-formed", "data-request-foreign-namespace")) {
             ParsedMessage request = received(template, DATASET_ID, "EU01");
 
             ParsedMessage response = dataResponse(request, dataSets(DataSet.Status.ACTIVE), FaultToggles.NONE);
 
-            assertThat(response.requestId()).as(template).isEmpty();
+            assertThat(response.description()).as(template).hasValueSatisfying(text -> assertThat(text).contains("Not a message of format"));
             assertThat(response.status()).as(template).contains(FORMAT.invalidRequestStatus());
             assertThat(response.dataset()).as(template).isEmpty();
         }
@@ -260,10 +264,31 @@ class PlatformBehaviourTest {
     }
 
     @Test
+    void successResponsesCarryTheOwnGateAndPlatformIdAndTheDataSetIdEvenIfTheRequestNamesForeignOnes() {
+        Map<String, String> values = Map.of("requestId", UUID.randomUUID().toString(),
+                "referencedRequestId", LODGED_REQUEST_ID, "gateId", "foreigngate", "platformId", "foreignplatform",
+                "datasetId", DATASET_ID, "subsetIds", "EU01", "message", "Please check the plate");
+        ParsedMessage dataRequest = parse(FORMAT.render("data-request", values), MessageRecord.Direction.TO_PLATFORM);
+        ParsedMessage followUp = parse(FORMAT.render("follow-up", values), MessageRecord.Direction.TO_PLATFORM);
+
+        List<ParsedMessage> responses = List.of(
+                dataResponse(dataRequest, dataSets(DataSet.Status.ACTIVE), FaultToggles.NONE),
+                followUpAck(followUp, dataSets(DataSet.Status.ACTIVE)));
+
+        assertThat(responses).allSatisfy(response -> {
+            assertThat(response.success()).isTrue();
+            assertThat(response.gateId()).contains(GATE);
+            assertThat(response.platformId()).contains(PLATFORM);
+            assertThat(response.datasetId()).contains(DATASET_ID);
+        });
+    }
+
+    @Test
     void doesNotAnswerDataRequestsWhenToggled() {
         ParsedMessage request = received("data-request", DATASET_ID, "EU01");
 
-        assertThat(BEHAVIOUR.answer(request, dataSets(DataSet.Status.ACTIVE), List.of(), new FaultToggles(true, false, false)))
+        assertThat(BEHAVIOUR.answer(request, GATE, PLATFORM, dataSets(DataSet.Status.ACTIVE), List.of(),
+                new FaultToggles(true, false, false)))
                 .isEmpty();
     }
 
@@ -271,6 +296,14 @@ class PlatformBehaviourTest {
     void acknowledgesFollowUpForAKnownDataSet() {
         ParsedMessage followUp = received("follow-up", DATASET_ID, "");
 
+        assertThat(followUpAck(followUp, dataSets(DataSet.Status.ACTIVE)).success()).isTrue();
+    }
+
+    @Test
+    void acknowledgesFollowUpWithAnAttachmentOnly() {
+        ParsedMessage followUp = received("follow-up-attachment-only", DATASET_ID, "");
+
+        assertThat(followUp.message()).isEmpty();
         assertThat(followUpAck(followUp, dataSets(DataSet.Status.ACTIVE)).success()).isTrue();
     }
 
@@ -316,12 +349,12 @@ class PlatformBehaviourTest {
     }
 
     @Test
-    void acknowledgesFollowUpWithoutRequestIdWithBadRequestWithoutRequestId() {
+    void acknowledgesFollowUpWithoutRequestIdWithBadRequestUnderANewRequestId() {
         ParsedMessage followUp = received("follow-up-missing-request-id", DATASET_ID, "");
 
         ParsedMessage ack = followUpAck(followUp, dataSets(DataSet.Status.ACTIVE));
 
-        assertThat(ack.requestId()).isEmpty();
+        assertThat(ack.description()).hasValueSatisfying(text -> assertThat(text).contains("Missing request ID"));
         assertThat(ack.status()).contains(FORMAT.invalidRequestStatus());
     }
 
@@ -330,7 +363,8 @@ class PlatformBehaviourTest {
         ParsedMessage uploadStatus = parse(FORMAT.render("upload-status-success", Map.of("requestId", "r1")),
                 MessageRecord.Direction.TO_PLATFORM);
 
-        assertThat(BEHAVIOUR.answer(uploadStatus, dataSets(DataSet.Status.ACTIVE), List.of(), FaultToggles.NONE)).isEmpty();
+        assertThat(BEHAVIOUR.answer(uploadStatus, GATE, PLATFORM, dataSets(DataSet.Status.ACTIVE), List.of(),
+                FaultToggles.NONE)).isEmpty();
     }
 
     @Test

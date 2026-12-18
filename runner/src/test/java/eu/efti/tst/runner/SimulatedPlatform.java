@@ -19,9 +19,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static eu.efti.tst.runner.Fixtures.FORMAT;
+import static eu.efti.tst.runner.Fixtures.GATE;
 import static eu.efti.tst.runner.Fixtures.GATE_PARTY;
 import static eu.efti.tst.runner.Fixtures.PLATFORM;
 import static eu.efti.tst.runner.Fixtures.PLATFORM_PARTY;
@@ -46,6 +48,8 @@ final class SimulatedPlatform implements Transport, Operator {
         ACCEPTS_EVERYTHING,
         /** Follow-ups are never acknowledged. */
         IGNORES_FOLLOW_UPS,
+        /** Follow-ups without text (an attachment only) are rejected as invalid. */
+        REJECTS_FOLLOW_UPS_WITHOUT_TEXT,
         /** Data requests are answered with all subsets of the data set, whatever subsets were requested. */
         IGNORES_SUBSETS,
         /** The draft is registered at the gate with an identifier upload on creation. */
@@ -78,10 +82,13 @@ final class SimulatedPlatform implements Transport, Operator {
         SILENT_REJECTIONS,
         /** Error responses carry a blank description. */
         BLANK_ERROR_DESCRIPTIONS,
-        /** Success responses carry the UIL of the request, including foreign identifiers. */
+        /** Success responses carry the gate and platform ID of the request instead of the platform's own ones. */
         ECHOES_UIL,
-        /** Acknowledgements echo the follow-up's own request ID instead of the one of the referenced data request. */
-        ECHOES_OWN_FOLLOW_UP_ID,
+        /**
+         * Acknowledgements echo another request ID than the one of the referenced data request: the follow-up's own one
+         * if it has one, else a new one.
+         */
+        ECHOES_OTHER_THAN_THE_DATA_REQUEST,
         /** After the consignee signature, data requests are answered with an error. */
         REJECTS_AFTER_DELIVERY,
         /** After the consignee signature, data requests are answered twice, the second time after {@link #SECOND_RESPONSE_DELAY}. */
@@ -98,8 +105,7 @@ final class SimulatedPlatform implements Transport, Operator {
         OMITS_ACTUAL_DELIVERY_DATE,
         /**
          * Data responses hold the same values in another notation: weights with decimals, the carrier acceptance date
-         * in UTC, country codes surrounded by whitespace, umlauts as letter plus combining diaeresis and the language
-         * of the goods description as attribute.
+         * in UTC, country codes surrounded by whitespace, and umlauts as letter plus combining diaeresis.
          */
         OTHER_NOTATION_IN_RESPONSES,
         /** Identifier uploads carry a carrier acceptance date of only zeros. */
@@ -198,7 +204,8 @@ final class SimulatedPlatform implements Transport, Operator {
             outbox.add(new Pending(lastUpload, MessageRecord.conversationIdFor(testCaseId), null, Instant.now()));
         }
         lastUpload = Fixtures.identifierUpload(current().id, faults.contains(Fault.ZERO_CARRIER_ACCEPTANCE_DATE)
-                ? identifiersOf.replaceFirst("(<carrierAcceptanceDateTime formatId=\"205\">)[^<]+", "$1000000000000+0000")
+                ? identifiersOf.replaceFirst("(<ram:CarrierAcceptanceDateTime>\\s*<udt:DateTimeString format=\"205\">)[^<]+",
+                "$1000000000000+0000")
                 : identifiersOf);
         outbox.add(new Pending(lastUpload, MessageRecord.conversationIdFor(testCaseId), null, Instant.now()));
     }
@@ -237,39 +244,55 @@ final class SimulatedPlatform implements Transport, Operator {
         if (target.get().delivered && request.kind() == MessageKind.DATA_REQUEST && faults.contains(Fault.REJECTS_AFTER_DELIVERY)) {
             return Optional.of(new Rejection(FORMAT.notFoundStatus(), "The transport has ended."));
         }
+        if (request.kind() == MessageKind.FOLLOW_UP && request.message().isEmpty() && faults.contains(Fault.REJECTS_FOLLOW_UPS_WITHOUT_TEXT)) {
+            return Optional.of(new Rejection(FORMAT.invalidRequestStatus(), "The follow-up has no text."));
+        }
         return Optional.empty();
     }
 
-    private String dataResponse(ParsedMessage request, String requestId) {
-        Held target = heldFor(request).orElseGet(this::current);
+    /** The data set of the data response, filtered as the faults say. */
+    private String responseDataset(ParsedMessage request, Held target) {
         String dataset = faults.contains(Fault.OMITS_TRANSPORT_MEANS_ID)
                 ? Fixtures.without(target.xml, target.plan.config().transportMeansCorrected())
                 : faults.contains(Fault.OMITS_ACTUAL_DELIVERY_DATE) && target.delivered
-                ? target.xml.replaceFirst("<actualOccurrenceDateTime [^>]*>[^<]*</actualOccurrenceDateTime>", "")
+                ? target.xml.replaceFirst("(?s)<ram:ActualOccurrenceDateTime>.*?</ram:ActualOccurrenceDateTime>", "")
                 : target.xml;
         String notated = faults.contains(Fault.OTHER_NOTATION_IN_RESPONSES)
-                ? dataset.replaceAll("(<grossWeight [^>]*>[0-9]+)<", "$1.000<").replace(">202609150800+0200<", ">202609150600+0000<")
-                .replaceAll("<countryCode>([^<]*)</countryCode>", "<countryCode>\n  $1 </countryCode>")
-                .replace(">M\u00FCnchen<", ">Mu\u0308nchen<").replace("<identificationText>", "<identificationText languageId=\"en\">")
+                ? dataset.replaceAll("(<ram:GrossWeightMeasure [^>]*>[0-9]+)<", "$1.000<").replace(">202609150800+0200<", ">202609150600+0000<")
+                .replaceAll("<ram:CountryID>([^<]*)</ram:CountryID>", "<ram:CountryID>\n  $1 </ram:CountryID>")
+                .replace(">M\u00FCnchen<", ">Mu\u0308nchen<")
                 : dataset;
-        return faults.contains(Fault.DOES_NOT_FILTER) ? FORMAT.render("data-response-success", Map.of("requestId", requestId, "dataset", notated))
-                : Fixtures.dataResponse(requestId, notated, faults.contains(Fault.IGNORES_SUBSETS) || request.subsetIds().isEmpty()
+        return faults.contains(Fault.DOES_NOT_FILTER) ? notated
+                : FORMAT.filterBySubsets(notated, faults.contains(Fault.IGNORES_SUBSETS) || request.subsetIds().isEmpty()
                 ? target.plan.subsets() : request.subsetIds());
     }
 
+    /** A success response for the data set held, with the given template-specific values. */
+    private String success(String template, ParsedMessage request, String requestId, Held target, Map<String, String> values) {
+        boolean echoes = faults.contains(Fault.ECHOES_UIL);
+        Map<String, String> all = new HashMap<>(values);
+        all.putAll(Map.of("requestId", requestId, "gateId", echoes ? request.gateId().orElseThrow() : GATE,
+                "platformId", echoes ? request.platformId().orElseThrow() : PLATFORM, "datasetId", target.id));
+        return FORMAT.render(template, all);
+    }
+
     private String success(ParsedMessage request, String requestId) {
-        String payload = request.kind() == MessageKind.FOLLOW_UP
-                ? FORMAT.render("follow-up-ack-success", Map.of("requestId", requestId))
-                : dataResponse(request, requestId);
-        return faults.contains(Fault.ECHOES_UIL) ? Fixtures.withUilOf(request, payload) : payload;
+        Held target = heldFor(request).orElseGet(this::current);
+        return request.kind() == MessageKind.FOLLOW_UP
+                ? success("follow-up-ack-success", request, requestId, target, Map.of())
+                : success("data-response-success", request, requestId, target, Map.of("dataset", responseDataset(request, target)));
     }
 
     private void answer(ParsedMessage request) {
         request.requestId().filter(id -> request.kind() == MessageKind.DATA_REQUEST && request.datasetId().isPresent())
                 .ifPresent(id -> dataRequests.put(id, request.datasetId().orElseThrow()));
         boolean active = current().active;
-        Optional<String> echo = faults.contains(Fault.ECHOES_OWN_FOLLOW_UP_ID) ? request.requestId() : FORMAT.correlationKey(request);
-        String requestId = echo.orElse("");
+        Optional<String> echo = faults.contains(Fault.ECHOES_OTHER_THAN_THE_DATA_REQUEST)
+                ? Optional.of(request.requestId().filter(id -> !request.referencedRequestId().equals(Optional.of(id)))
+                        .orElseGet(() -> UUID.randomUUID().toString()))
+                : FORMAT.correlationKey(request);
+        // a request without request ID is answered under a new one, as a format may require one
+        String requestId = echo.orElseGet(() -> UUID.randomUUID().toString());
         boolean acceptsEverything = active && faults.contains(Fault.ACCEPTS_EVERYTHING);
         MessageKind kind = acceptsEverything && request.kind() == MessageKind.UNKNOWN ? MessageKind.DATA_REQUEST : request.kind();
         Optional<Rejection> rejection = (acceptsEverything ? Optional.<Rejection>empty() : rejection(request))
@@ -284,14 +307,15 @@ final class SimulatedPlatform implements Transport, Operator {
             return;
         }
         String prefix = kind == MessageKind.DATA_REQUEST ? "data-response" : "follow-up-ack";
-        String payload = rejection.map(error -> FORMAT.render(prefix + "-error", error.values(requestId)))
+        Supplier<String> payload = () -> rejection.map(error -> FORMAT.render(prefix + "-error", error.values(requestId)))
                 .orElseGet(() -> success(request, requestId));
-        respond(request, payload);
+        respond(request, payload.get());
         if (faults.contains(Fault.ANSWERS_AGAIN_AFTER_DELIVERY) && current().delivered && request.kind() == MessageKind.DATA_REQUEST) {
-            respond(request, payload, SECOND_RESPONSE_DELAY);
+            respond(request, payload.get(), SECOND_RESPONSE_DELAY);
         }
         if (!active && faults.contains(Fault.ANSWERS_DRAFT_AGAIN_WITH_DATA)) {
-            respond(request, Fixtures.dataResponse(requestId, current().xml, request.subsetIds()));
+            respond(request, success("data-response-success", request, requestId, current(),
+                    Map.of("dataset", FORMAT.filterBySubsets(current().xml, request.subsetIds()))));
         }
     }
 
@@ -374,7 +398,8 @@ final class SimulatedPlatform implements Transport, Operator {
         }
         dataset.xml = dataset.xml.replace(typo, dataset.plan.config().transportMeansCorrected());
         if (faults.contains(Fault.PARTIAL_UPDATE_BEFORE_FULL)) {
-            upload(dataset.xml.replaceAll("(?s)<usedTransportEquipment>.*</usedTransportEquipment>", ""), TestCaseIds.RUN_03);
+            upload(dataset.xml.replaceAll("(?s)<ram:UtilizedLogisticsTransportEquipment>.*</ram:UtilizedLogisticsTransportEquipment>", ""),
+                    TestCaseIds.RUN_03);
         }
         if (!faults.contains(Fault.NO_UPLOAD_AFTER_CORRECTION)) {
             upload(faults.contains(Fault.STALE_UPLOAD_AFTER_CORRECTION) ? before : dataset.xml, TestCaseIds.RUN_03);

@@ -17,7 +17,7 @@ FROM eclipse-temurin:21.0.12.1_1-jre-resolute
 WORKDIR /app
 COPY --from=build /build/pseudo-platform/target/pseudo-platform.jar app.jar
 COPY formats formats
-ENV PLATFORM_FORMAT_DIR=/app/formats/ri-v0.5
+ENV PLATFORM_FORMAT_DIR=/app/formats/xm-v1.0-beta
 USER nobody
 EXPOSE 18090
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

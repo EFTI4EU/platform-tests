@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PlatformViewTest {
 
-    private static final Format FORMAT = Format.load(Path.of("..", "formats", "ri-v0.5"));
+    private static final Format FORMAT = Format.load(Path.of("..", "formats", "xm-v1.0-beta"));
 
     private static ParsedMessage message(String template, Map<String, String> values) {
         return FORMAT.parse(new MessageRecord("as4-" + values.get("requestId"), Instant.now(),
@@ -56,6 +56,24 @@ class PlatformViewTest {
                 Optional.empty(), List.of());
 
         assertThat(view.messagesOf("ds1")).containsExactly(response, request);
+    }
+
+    @Test
+    void followUpReferringToADataRequestForAnotherDataSetBelongsToItsOwnDataSetOnly() {
+        ParsedMessage request = dataRequest("r1", "ds1");
+        ParsedMessage response = message("data-response-error", Map.of("requestId", "r1", "status", "404",
+                "description", "x"));
+        ParsedMessage followUp = message("follow-up", Map.of("requestId", "f1", "referencedRequestId", "r1", "gateId", "g",
+                "platformId", "p", "datasetId", "ds2", "message", "Please check"));
+        // the acknowledgement echoes the request ID of the data request, but answers the follow-up (with an error, as
+        // the data request is for another data set)
+        ParsedMessage acknowledgement = response("as4-ack", followUp.record().as4MessageId(),
+                FORMAT.render("follow-up-ack-error", Map.of("requestId", "r1", "status", "404", "description", "x")));
+        PlatformView view = new PlatformView(List.of(), List.of(acknowledgement, followUp, response, request), FaultToggles.NONE,
+                Optional.empty(), List.of());
+
+        assertThat(view.messagesOf("ds1")).containsExactly(response, request);
+        assertThat(view.messagesOf("ds2")).containsExactly(acknowledgement, followUp);
     }
 
     @Test

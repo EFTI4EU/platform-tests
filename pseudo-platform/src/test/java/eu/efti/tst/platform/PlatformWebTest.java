@@ -59,13 +59,13 @@ class PlatformWebTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         // the shared message table of core, with its style and unescaped
-        assertThat(response.body()).contains("eFTI pseudo platform", "ri-v0.5", "data-live=\"other-messages\"",
+        assertThat(response.body()).contains("eFTI pseudo platform", "xm-v1.0-beta", "data-live=\"other-messages\"",
                 "table.messages tr.msg + tr td", "<p class=\"messages-empty\">No messages.</p>");
     }
 
     @Test
     void formIsFilledWithTheChosenTestDataSetAndOtherwiseTheFirst() throws IOException, InterruptedException {
-        Path testData = Path.of("..", "formats", "ri-v0.5", "testdata");
+        Path testData = Path.of("..", "formats", "xm-v1.0-beta", "testdata");
         String first = send(request("/").GET()).body();
         String chosen = send(request("/?testData=ds2-rail").GET()).body();
         String unknown = send(request("/?testData=../../secret").GET()).body();
@@ -79,7 +79,7 @@ class PlatformWebTest {
 
     @Test
     void draftShowsItsXmlAndOnlyTheButtonsThatApply() throws IOException, InterruptedException {
-        String id = platform.create(Files.readString(Path.of("..", "formats", "ri-v0.5", "testdata", "ds1-road.xml")));
+        String id = platform.create(Files.readString(Path.of("..", "formats", "xm-v1.0-beta", "testdata", "ds1-road.xml")));
         try {
             String body = send(request("/").GET()).body();
 

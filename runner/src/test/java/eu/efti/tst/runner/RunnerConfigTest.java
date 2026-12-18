@@ -22,7 +22,7 @@ class RunnerConfigTest {
         RunnerConfig config = RunnerConfig.load(EXAMPLE);
         Path base = EXAMPLE.toAbsolutePath().getParent();
 
-        assertThat(config.formatDir()).isEqualTo(base.resolve("../formats/ri-v0.5"));
+        assertThat(config.formatDir()).isEqualTo(base.resolve("../formats/xm-v1.0-beta"));
         assertThat(config.outputDir()).isEqualTo(base.resolve("target/tst-report"));
         assertThat(config.datasets()).containsExactly("DS1");
     }
